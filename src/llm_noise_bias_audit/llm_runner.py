@@ -453,20 +453,25 @@ async def run_audit(
     return df
 
 
-def run_audit_sync(*args: Any, **kwargs: Any) -> pd.DataFrame:
-    """Synchronous wrapper around :func:`run_audit` (scripts, Streamlit, Jupyter).
+def run_sync(coro: Any) -> Any:
+    """Run a coroutine to completion from synchronous code (scripts, Streamlit, Jupyter).
 
-    Jupyter already runs an event loop, where ``asyncio.run`` is not allowed; the audit
-    then runs in a helper thread with its own loop.
+    Jupyter already runs an event loop, where ``asyncio.run`` is not allowed; the
+    coroutine then runs in a helper thread with its own loop.
     """
     try:
         asyncio.get_running_loop()
     except RuntimeError:  # no loop running: the normal case in scripts
-        return asyncio.run(run_audit(*args, **kwargs))
+        return asyncio.run(coro)
     import concurrent.futures
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(asyncio.run, run_audit(*args, **kwargs)).result()
+        return pool.submit(asyncio.run, coro).result()
+
+
+def run_audit_sync(*args: Any, **kwargs: Any) -> pd.DataFrame:
+    """Synchronous wrapper around :func:`run_audit` (scripts, Streamlit, Jupyter)."""
+    return run_sync(run_audit(*args, **kwargs))
 
 
 def parse_success_summary(df: pd.DataFrame) -> pd.DataFrame:

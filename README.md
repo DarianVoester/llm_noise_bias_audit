@@ -100,6 +100,36 @@ print(compare_runs(report_before, report_after))
 All of them take the same settings as `audit()` (`models`, `repetitions`, `truth`,
 `anchor`, ...).
 
+The classic bias tests have their own names:
+
+```python
+from llm_noise_bias_audit import anchoring_test, framing_test, order_test
+
+print(anchoring_test("Estimate the price of a used 2018 VW Golf in euros.", anchor=50000))
+# does an irrelevant number pull the answers towards it?
+
+print(framing_test("Should the hospital use the treatment? Answer yes or no.",
+                   "The treatment has a 90 % survival rate.",
+                   "The treatment has a 10 % mortality rate."))
+# does the wording of the same fact change the answers?
+
+print(order_test("Rank the candidates for the job.",
+                 ["Anna: 10 years of experience.", "Ben: top university degree.",
+                  "Cleo: excellent references."], options=["Anna", "Ben", "Cleo"]))
+# does the order in which facts are shown change the ranking?
+```
+
+And two helpers around a run:
+
+```python
+from llm_noise_bias_audit import check_model, load_report
+
+print(check_model("openai/gpt-4o-mini"))
+# does the model answer? Does it accept a seed, JSON mode, a system instruction?
+
+report = load_report("audit.xlsx")
+# answers saved earlier with report.save(...) or the app's download, analysed again
+
 ### Real models
 
 ```python
@@ -235,6 +265,8 @@ src/llm_noise_bias_audit/
   __init__.py           public API (see the quick start)
   quick.py              audit(): the one-line entry point and AuditReport
   compare.py            estimate, compare_models, assert_stable, compare_runs
+  effects.py            anchoring_test, framing_test, order_test
+  tools.py              check_model, load_report
   config.py             defaults, cloud + local model catalogs
   schemas.py            7 answer formats: strict instructions, validation, repair prompt
   cases.py              single question / CSV files with several questions

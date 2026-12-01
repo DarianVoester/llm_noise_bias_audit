@@ -454,6 +454,18 @@ def audit(
     return _execute(plan, progress)
 
 
+def _default_analysis(kind: SchemaType, mode: VariationMode, n_cases: int,
+                      has_truth: bool, n_models: int) -> str:
+    """The analysis that answers the most natural question for this setup."""
+    if has_truth and mode == VariationMode.OCCASION and \
+            PRESETS_BY_ID["mse_decomposition"].compatibility(kind) == "recommended":
+        return "mse_decomposition"
+    if kind in (SchemaType.BOOLEAN, SchemaType.ENUM) and \
+            mode in (VariationMode.OCCASION, VariationMode.PERSONA):
+        return "categorical_stability"  # "how often does it change its mind?"
+    return suggest_preset(kind, mode, n_cases, has_truth, n_models)
+
+
 @dataclass
 class _Plan:
     cases: list[Case]
@@ -505,15 +517,8 @@ def _plan(question: str | Sequence[str] | Path, *,
     has_truth = truth is not None or any(c.ground_truth is not None for c in cases)
 
     if analysis is None:
-        if has_truth and variation.mode == VariationMode.OCCASION and \
-                PRESETS_BY_ID["mse_decomposition"].compatibility(schema.type) == "recommended":
-            analysis = "mse_decomposition"
-        elif schema.type in (SchemaType.BOOLEAN, SchemaType.ENUM) and \
-                variation.mode in (VariationMode.OCCASION, VariationMode.PERSONA):
-            analysis = "categorical_stability"  # "how often does it change its mind?"
-        else:
-            analysis = suggest_preset(schema.type, variation.mode, len(cases), has_truth,
-                                      len(model_specs))
+        analysis = _default_analysis(schema.type, variation.mode, len(cases), has_truth,
+                                     len(model_specs))
     if analysis not in PRESETS_BY_ID:
         raise AuditSetupError(f"Unknown analysis {analysis!r}. Available: "
                               f"{', '.join(PRESETS_BY_ID)}.")

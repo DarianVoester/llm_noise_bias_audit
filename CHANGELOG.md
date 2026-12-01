@@ -19,6 +19,10 @@ First release as an installable Python package on PyPI.
 - More one-liners: `estimate()` (requests, cost and duration without sending anything),
   `compare_models()` (ranking of models), `assert_stable()` (raises `StabilityError` for
   use in automated tests) and `compare_runs()` (before/after comparison of two audits).
+- Named bias tests: `anchoring_test()`, `framing_test()` and `order_test()`.
+- `check_model()` reports whether a model answers and what it supports (seed, JSON mode,
+  system instruction, logprobs); `load_report()` loads answers saved with
+  `report.save(...)` or the app's download and analyses them again.
 - Public API in `llm_noise_bias_audit` (see the README quick start), including
   `run_analysis()` and `AnalysisResult` for the six built-in analyses.
 - `run_audit_sync()` also works inside Jupyter notebooks (a running event loop).

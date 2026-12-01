@@ -297,13 +297,14 @@ class CapabilityReport:
 
 
 async def probe(spec: ModelSpec, completion_fn: Any = None, http_get: Any = None,
-                timeout_s: float = 60.0) -> CapabilityReport:
+                timeout_s: float = 60.0,
+                api_keys: dict[str, str] | None = None) -> CapabilityReport:
     """Send a handful of tiny requests and report what the endpoint actually supports."""
     from llm_noise_bias_audit.llm_runner import _default_completion, _resolve_api_key
 
     fn = completion_fn or _default_completion
     rep = CapabilityReport()
-    key = _resolve_api_key(spec, {}) or (
+    key = _resolve_api_key(spec, api_keys or {}) or (
         "not-needed" if spec.source == ModelSource.CUSTOM else None)
     base_kwargs: dict[str, Any] = {"model": spec.model_route, "max_tokens": 16,
                                    "timeout": timeout_s, "num_retries": 0}

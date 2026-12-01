@@ -41,6 +41,11 @@ from llm_noise_bias_audit.context_engine import (  # noqa: E402
     VariationMode,
     build_windows,
 )
+from llm_noise_bias_audit.effects import (  # noqa: E402
+    anchoring_test,
+    framing_test,
+    order_test,
+)
 from llm_noise_bias_audit.export import (  # noqa: E402
     build_run_config,
     run_config_json,
@@ -68,6 +73,7 @@ from llm_noise_bias_audit.quick import (  # noqa: E402
     detect_answer_format,
 )
 from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType  # noqa: E402
+from llm_noise_bias_audit.tools import ModelCheck, check_model, load_report  # noqa: E402
 
 __all__ = [
     "EXAMPLE_CASES_CSV",
@@ -80,6 +86,7 @@ __all__ = [
     "CaseSetError",
     "ContextWindow",
     "Estimate",
+    "ModelCheck",
     "ModelComparison",
     "ModelSource",
     "ModelSpec",
@@ -92,11 +99,13 @@ __all__ = [
     "VariationConfig",
     "VariationMode",
     "__version__",
+    "anchoring_test",
     "assert_stable",
     "audit",
     "build_run_config",
     "build_windows",
     "cases_from_csv",
+    "check_model",
     "cases_from_dataframe",
     "cloud_model_specs",
     "compare_models",
@@ -105,8 +114,11 @@ __all__ = [
     "detect_answer_format",
     "estimate",
     "estimate_run",
+    "framing_test",
+    "load_report",
     "load_custom_registry",
     "mock_model_specs",
+    "order_test",
     "presets_for_schema",
     "run_analysis",
     "run_audit",
