@@ -9,7 +9,10 @@ from llm_noise_bias_audit import (
     AuditReport,
     AuditSetupError,
     SchemaType,
+    StabilityError,
+    assert_stable,
     audit,
+    compare_models,
     detect_answer_format,
 )
 from llm_noise_bias_audit.model_spec import ModelSource
@@ -112,6 +115,70 @@ def test_report_save_and_reanalyse(tmp_path):
         r.save(tmp_path / "a.txt")
     other = r.reanalyse("mpd_rms_noise")
     assert other.preset.id == "mpd_rms_noise" and r.preset.id == "categorical_stability"
+
+
+CLAUDE = "anthropic/claude-haiku-4-5-20251001"
+KEY = {"anthropic": "test-key"}
+
+
+def _fake_provider(monkeypatch, *, fails):
+    """Replace the network call: calls for which ``fails(n, model)`` is true get HTTP 401."""
+    from llm_noise_bias_audit import providers
+
+    calls = {"n": 0}
+
+    async def fake(**kwargs):
+        calls["n"] += 1
+        if fails(calls["n"], kwargs["model"]):
+            raise providers.ProviderError("HTTP 401: invalid x-api-key", 401)
+        msg = providers.Message('{"answer": 40}')
+        return providers.ChatResponse([providers.Choice(msg, "end_turn")], kwargs["model"],
+                                      providers.Usage(10, 5))
+
+    monkeypatch.setattr(providers, "acompletion", fake)
+
+
+def test_report_says_why_every_call_failed(monkeypatch):
+    _fake_provider(monkeypatch, fails=lambda n, model: True)
+    report = audit("How likely is rain? Answer in %.", models=CLAUDE, repetitions=3,
+                   api_keys=KEY)
+    text = str(report)
+    assert not report.ok and "3 of 3 calls" in text
+    assert "HTTP 401: invalid x-api-key" in text
+    assert "What to do: The API key was rejected." in text
+    # follow-up errors would only distract from the real reason
+    assert "No valid numeric answers" not in text and "could not be parsed" not in text
+    assert "test-key" not in text
+
+
+def test_report_keeps_the_analysis_when_only_some_calls_failed(monkeypatch):
+    _fake_provider(monkeypatch, fails=lambda n, model: n == 1)
+    text = str(audit("How likely is rain? Answer in %.", models=CLAUDE, repetitions=5,
+                     api_keys=KEY))
+    assert "1 of 5 calls" in text and "HTTP 401" in text
+    assert "In short:" in text and "Per model:" in text
+
+
+def test_report_without_failures_has_no_failure_section():
+    assert "Failed calls" not in str(audit("How likely is rain? Answer in %.", repetitions=3))
+
+
+def test_long_failure_lists_are_shortened():
+    from llm_noise_bias_audit.quick import failure_lines
+
+    df = pd.DataFrame({"model": ["m"] * 7, "error": [f"HTTP 500: error {i}" for i in range(7)]})
+    text = "\n".join(failure_lines(df))
+    assert text.count("1 of 7 calls") == 5 and "... and 2 more" in text
+
+
+def test_compare_models_and_assert_stable_say_why_calls_failed(monkeypatch):
+    _fake_provider(monkeypatch, fails=lambda n, model: True)
+    with pytest.raises(AuditSetupError, match="HTTP 401") as err:
+        compare_models("How likely is rain? Answer in %.", repetitions=2, api_keys=KEY,
+                       models=[CLAUDE, "anthropic/another-model"])
+    assert "use another analysis" not in str(err.value)
+    with pytest.raises(StabilityError, match="HTTP 401"):
+        assert_stable("Is this spam?", models=CLAUDE, repetitions=2, api_keys=KEY)
 
 
 def test_works_inside_a_running_event_loop():

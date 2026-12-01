@@ -19,7 +19,7 @@ import pandas as pd
 
 from llm_noise_bias_audit.config import CONFIRM_ABOVE_CALLS, CONFIRM_ABOVE_COST_USD
 from llm_noise_bias_audit.guidance import PRESET_QUESTIONS
-from llm_noise_bias_audit.quick import AuditReport, AuditSetupError, _plan
+from llm_noise_bias_audit.quick import AuditReport, AuditSetupError, _plan, failure_lines
 from llm_noise_bias_audit.schemas import SCHEMA_LABELS, SchemaType
 
 
@@ -46,6 +46,9 @@ def _score_table(report: AuditReport) -> tuple[_Score, pd.DataFrame]:
     score = _SCORES.get(report.preset.id)
     table = report.table
     if score is None or table is None or score.column not in table.columns:
+        failures = failure_lines(report.results)
+        if score is not None and failures:
+            raise AuditSetupError("The models could not be scored.\n" + "\n".join(failures))
         raise AuditSetupError(f"The analysis {report.preset.id!r} has no single score per "
                               "model; use another analysis.")
     values = pd.to_numeric(table[score.column], errors="coerce")
@@ -233,7 +236,8 @@ def assert_stable(question: Any, models: Any = "practice", *, max_noise: float |
     report = audit(question, models=models, analysis=analysis, **settings)
     if not report.analysis.ok or report.table is None or column not in report.table.columns:
         problem = report.analysis.error or report.analysis.summary_metrics.get("error")
-        raise StabilityError(f"Stability could not be measured: {problem}")
+        raise StabilityError("\n".join([f"Stability could not be measured: {problem}",
+                                        *failure_lines(report.results)]))
     values = pd.to_numeric(report.table[column], errors="coerce")
     failed = [f"{m}: {what} {_n(v)} > {_n(limit)}"
               for m, v in zip(report.table["model"], values, strict=True)

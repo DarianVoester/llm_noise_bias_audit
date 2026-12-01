@@ -177,6 +177,10 @@ def test_call_failures_are_summarised_with_a_hint():
     assert len(summary) == 1 and summary["n"].iloc[0] == 2
     assert "HTTP 404" in summary["error"].iloc[0]
     assert "retired" in call_failure_hint(summary["error"].iloc[0])
+    assert "api_keys" in call_failure_hint("ProviderError: HTTP 401: invalid x-api-key")
+    no_credit = "ProviderError: HTTP 400: Your credit balance is too low to access the API."
+    assert "Add credit" in call_failure_hint(no_credit)
+    assert "setting" in call_failure_hint("ProviderError: HTTP 400: bad request")
     assert call_failure_hint("something unexpected") == ""
 
     ok = run_audit_sync(_windows(n=5), mock_model_specs(), PCT, RunParams())

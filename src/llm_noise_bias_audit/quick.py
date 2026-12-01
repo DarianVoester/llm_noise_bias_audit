@@ -47,6 +47,8 @@ from llm_noise_bias_audit.llm_runner import (
     RunEstimate,
     RunParams,
     call_failed_mask,
+    call_failure_hint,
+    call_failure_summary,
     estimate_run,
     mock_model_specs,
     run_audit_sync,
@@ -262,6 +264,32 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
+_MAX_FAILURES_SHOWN = 5
+
+
+def _wrap(text: str, indent: str) -> str:
+    return textwrap.fill(text, width=88, initial_indent=indent, subsequent_indent=indent)
+
+
+def failure_lines(df: pd.DataFrame) -> list[str]:
+    """Why model calls failed and what to do about it ([] if every call got a reply)."""
+    failures = call_failure_summary(df)
+    if failures.empty:
+        return []
+    calls = df["model"].value_counts()
+    lines = ["Failed calls:"]
+    for row in failures.head(_MAX_FAILURES_SHOWN).itertuples(index=False):
+        lines.append(f"  {row.model}: {row.n} of {calls[row.model]} calls")
+        lines.append(_wrap(str(row.error), "      "))
+        hint = call_failure_hint(str(row.error))
+        if hint:
+            lines.append(_wrap(f"What to do: {hint}", "      "))
+    hidden = len(failures) - _MAX_FAILURES_SHOWN
+    if hidden > 0:
+        lines.append(f"  ... and {hidden} more (see the column 'error' in report.results)")
+    return lines
+
+
 @dataclass
 class AuditReport:
     """Result of :func:`audit`. ``print(report)`` shows a readable summary."""
@@ -321,6 +349,12 @@ class AuditReport:
             lines.append(f"Cost: about ${cost:.4f}")
         question = PRESET_QUESTIONS.get(self.preset.id, self.preset.name)
         lines.append(f"Analysis: {question} ({self.preset.id})")
+        if failed:
+            lines += ["", *failure_lines(self.results)]
+            if failed == len(self.results):  # the analysis could only report a follow-up error
+                lines += ["", "No model call succeeded, so there is nothing to analyse. Every "
+                              "call is listed in report.results."]
+                return "\n".join(lines)
 
         res = self.analysis
         if not res.ok:
@@ -337,8 +371,7 @@ class AuditReport:
                 lines.append(f"  {k.replace('_', ' ')}: {_fmt(v)}")
                 note = explain_metric(k)
                 if note:
-                    lines.append(textwrap.fill(note, width=88, initial_indent="      ",
-                                               subsequent_indent="      "))
+                    lines.append(_wrap(note, "      "))
         if self.table is not None and not self.table.empty:
             lines += ["", "Per model:", self.table.to_string(index=False)]
         notes = list(res.warnings) + [t.message for t in self.tips

@@ -22,6 +22,9 @@ below compare the library with that app.
 - More one-liners: `estimate()` (requests, cost and duration without sending anything),
   `compare_models()` (ranking of models), `assert_stable()` (raises `StabilityError` for
   use in automated tests) and `compare_runs()` (before/after comparison of two audits).
+- When model calls fail, the printed report says why (for example a rejected API key) and
+  what to do. If a result cannot be computed because of failed calls, the errors of
+  `compare_models()`, `compare_runs()` and `assert_stable()` say so too.
 - Named bias tests: `anchoring_test()`, `framing_test()` and `order_test()`.
 - `check_model()` reports whether a model answers and what it supports (seed, JSON mode,
   system instruction, logprobs); `load_report()` loads answers saved with

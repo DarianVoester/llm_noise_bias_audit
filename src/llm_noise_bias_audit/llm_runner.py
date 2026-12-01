@@ -522,18 +522,24 @@ def call_failure_hint(error: str) -> str:
     """One plain-English sentence on what to do about a call error ('' if unknown)."""
     m = _HTTP_STATUS_RE.search(error)
     status = int(m.group(1)) if m else None
+    if "credit balance" in error.lower():  # Anthropic sends this as HTTP 400
+        return ("Your account with the provider has too little credit. Add credit in the "
+                "provider's billing settings.")
     if status in (401, 403):
-        return "The API key was rejected. Check the key in the sidebar or your Codespaces secret."
+        return ("The API key was rejected. Check that it is complete, still active and allowed "
+                "to use this model. In Python, set it with api_keys=... or the provider's "
+                "environment variable; in the app, in the sidebar or as a Codespaces secret.")
     if status == 404:
         return ("The provider does not know this model id: it may have been retired, or your "
-                "account has no access. Choose another model or add a current id under "
-                "'More settings' in the sidebar.")
+                "account has no access. Choose another model: in Python with models=..., in "
+                "the app under 'More settings' in the sidebar.")
     if status == 400:
         return ("The provider rejected the request. The message usually names a setting this "
                 "model does not accept (for example temperature or max_tokens).")
     if status == 429:
-        return ("Rate limit or quota reached. Lower 'Max parallel requests' or check your plan "
-                "and credit with the provider.")
+        return ("Rate limit or quota reached. Wait a moment and try again, or check your plan "
+                "and credit with the provider. In the app, you can also lower 'Requests sent "
+                "at the same time' under 'More settings'.")
     if status == 408 or "Connection error" in error or "Timeout" in error:
         return ("The server did not answer. For local models, check that the server is running "
                 "and the address is correct.")
