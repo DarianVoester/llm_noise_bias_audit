@@ -444,6 +444,57 @@ def audit(
         AuditSetupError: If the settings cannot work, with a message that says what to
             change. Errors of single model calls do not raise; they are listed in the report.
     """
+    plan = _plan(question, models=models, repetitions=repetitions, answer=answer,
+                 options=options, scale=scale, truth=truth, analysis=analysis, anchor=anchor,
+                 framing=framing, personas=personas, facts=facts, temperature=temperature,
+                 api_keys=api_keys, seed=seed)
+    problem = plan.limit_problem(max_cost_usd, max_requests)
+    if problem:
+        raise AuditSetupError(problem)
+    return _execute(plan, progress)
+
+
+@dataclass
+class _Plan:
+    cases: list[Case]
+    schema: SchemaConfig
+    detected: bool
+    variation: VariationConfig
+    models: list[ModelSpec]
+    preset: Preset
+    tips: list[Tip]
+    windows: list[Any]
+    params: RunParams
+    estimate: RunEstimate
+    repetitions: int
+    temperature: float
+    seed: int
+    truth: float | None
+    api_keys: dict[str, str]
+
+    def limit_problem(self, max_cost_usd: float, max_requests: int) -> str | None:
+        est = self.estimate
+        all_practice = all(m.source == ModelSource.MOCK for m in self.models)
+        if est.calls > max_requests and not all_practice:  # practice models: free, instant
+            return (f"This audit would send {est.calls} requests (limit "
+                    f"max_requests={max_requests}). Use fewer repetitions or models, or "
+                    "raise max_requests.")
+        if est.est_cost_usd > max_cost_usd:
+            return (f"Estimated cost ${est.est_cost_usd:.2f} is above "
+                    f"max_cost_usd=${max_cost_usd:.2f}. Raise max_cost_usd if you accept it.")
+        return None
+
+
+def _plan(question: str | Sequence[str] | Path, *,
+          models: str | ModelSpec | Sequence[str | ModelSpec] = "practice",
+          repetitions: int = 10, answer: str | SchemaType | SchemaConfig | None = None,
+          options: Sequence[str] | None = None, scale: tuple[int, int] | None = None,
+          truth: float | None = None, analysis: str | None = None, anchor: str | None = None,
+          framing: tuple[str, str] | None = None, personas: bool | Sequence[str] = False,
+          facts: Sequence[str] | None = None, temperature: float = DEFAULT_TEMPERATURE,
+          api_keys: dict[str, str] | None = None,
+          seed: int = DEFAULT_DESIGN_SEED) -> _Plan:
+    """Everything up to (not including) sending requests; raises AuditSetupError."""
     api_keys = dict(api_keys or {})
     cases = _cases(question, truth)
     schema, detected = _answer_format(answer, cases[0].prompt, options, scale)
@@ -478,30 +529,31 @@ def audit(
     windows = build_windows(cases, variation, schema, n=repetitions, design_seed=seed)
     params = RunParams(temperature=temperature)
     est = estimate_run(windows, model_specs, params)
-    all_practice = all(m.source == ModelSource.MOCK for m in model_specs)
-    if est.calls > max_requests and not all_practice:  # practice models are free and instant
-        raise AuditSetupError(
-            f"This audit would send {est.calls} requests (limit max_requests={max_requests}). "
-            "Use fewer repetitions or models, or raise max_requests.")
-    if est.est_cost_usd > max_cost_usd:
-        raise AuditSetupError(
-            f"Estimated cost ${est.est_cost_usd:.2f} is above max_cost_usd=${max_cost_usd:.2f}. "
-            "Raise max_cost_usd if you accept it.")
+    return _Plan(cases=cases, schema=schema, detected=detected, variation=variation,
+                 models=model_specs, preset=preset, tips=tips, windows=windows, params=params,
+                 estimate=est, repetitions=repetitions, temperature=temperature, seed=seed,
+                 truth=truth, api_keys=api_keys)
+
+
+def _execute(plan: _Plan, progress: bool = False) -> AuditReport:
 
     def _progress(done: int, total: int) -> None:
         if done == total or done % max(1, total // 10) == 0:
             print(f"{done} of {total} answers received")
 
-    df = run_audit_sync(windows, model_specs, schema, params, api_keys=api_keys,
+    pl = plan
+    df = run_audit_sync(pl.windows, pl.models, pl.schema, pl.params, api_keys=pl.api_keys,
                         progress=_progress if progress else None)
-    result = run_analysis(preset, df, truth)
+    result = run_analysis(pl.preset, df, pl.truth)
     config = build_run_config(
-        run_id=params.run_id, models=[m.model_dump(mode="json") for m in model_specs],
-        schema=schema.model_dump(mode="json"), variation=variation.model_dump(mode="json"),
-        n_windows=repetitions, temperature=temperature, design_seed=seed,
-        cases=[c.__dict__ for c in cases], ground_truth=truth, analysis=preset.id,
+        run_id=pl.params.run_id, models=[m.model_dump(mode="json") for m in pl.models],
+        schema=pl.schema.model_dump(mode="json"),
+        variation=pl.variation.model_dump(mode="json"), n_windows=pl.repetitions,
+        temperature=pl.temperature, design_seed=pl.seed,
+        cases=[c.__dict__ for c in pl.cases], ground_truth=pl.truth, analysis=pl.preset.id,
     )
-    return AuditReport(questions=[c.prompt for c in cases], answer_format=schema,
-                       format_detected=detected, variation=variation, models=model_specs,
-                       repetitions=repetitions, preset=preset, results=df, analysis=result,
-                       estimate=est, tips=tips, run_config=config, ground_truth=truth)
+    return AuditReport(questions=[c.prompt for c in pl.cases], answer_format=pl.schema,
+                       format_detected=pl.detected, variation=pl.variation, models=pl.models,
+                       repetitions=pl.repetitions, preset=pl.preset, results=df,
+                       analysis=result, estimate=pl.estimate, tips=pl.tips,
+                       run_config=config, ground_truth=pl.truth)

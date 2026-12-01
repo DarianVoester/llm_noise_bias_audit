@@ -79,6 +79,27 @@ apply another analysis to the same answers without new requests. If settings do 
 together, `audit()` raises an `AuditSetupError` that says what to change. A worked
 example is in [examples/quickstart.ipynb](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/examples/quickstart.ipynb).
 
+### More one-liners
+
+```python
+from llm_noise_bias_audit import assert_stable, compare_models, compare_runs, estimate
+
+print(estimate("Is this email spam? ...", models="cloud", repetitions=20))
+# requests, cost and duration, without sending anything
+
+print(compare_models("How likely is a recession in 2027? Answer in %."))
+# ranking of the models, best first (noise, flip rate or total error, depending on the question)
+
+assert_stable("Is this email spam? ...", models="openai/gpt-4o-mini", max_flip_rate=0.1)
+# raises StabilityError if a model answers too inconsistently: use it in pytest / CI
+
+print(compare_runs(report_before, report_after))
+# better or worse? e.g. before and after a prompt change or a model update
+```
+
+All of them take the same settings as `audit()` (`models`, `repetitions`, `truth`,
+`anchor`, ...).
+
 ### Real models
 
 ```python
@@ -213,6 +234,7 @@ included in `report.figures` when Plotly is installed (it comes with `[ui]`).
 src/llm_noise_bias_audit/
   __init__.py           public API (see the quick start)
   quick.py              audit(): the one-line entry point and AuditReport
+  compare.py            estimate, compare_models, assert_stable, compare_runs
   config.py             defaults, cloud + local model catalogs
   schemas.py            7 answer formats: strict instructions, validation, repair prompt
   cases.py              single question / CSV files with several questions

@@ -16,6 +16,9 @@ First release as an installable Python package on PyPI.
 - `audit()`: a whole audit in one line. It guesses the answer format from the question,
   picks the fitting analysis, checks costs before sending anything and returns an
   `AuditReport` that prints as a plain-language summary.
+- More one-liners: `estimate()` (requests, cost and duration without sending anything),
+  `compare_models()` (ranking of models), `assert_stable()` (raises `StabilityError` for
+  use in automated tests) and `compare_runs()` (before/after comparison of two audits).
 - Public API in `llm_noise_bias_audit` (see the README quick start), including
   `run_analysis()` and `AnalysisResult` for the six built-in analyses.
 - `run_audit_sync()` also works inside Jupyter notebooks (a running event loop).
