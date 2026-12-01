@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from src.cases import single_case
-from src.context_engine import VariationConfig, VariationMode, build_windows
-from src.llm_runner import (
+from llm_noise_bias_audit.cases import single_case
+from llm_noise_bias_audit.context_engine import VariationConfig, VariationMode, build_windows
+from llm_noise_bias_audit.llm_runner import (
     DF_COLUMNS,
     RunParams,
     call_failed_mask,
@@ -21,8 +21,8 @@ from src.llm_runner import (
     run_audit,
     run_audit_sync,
 )
-from src.model_spec import ModelSource, ModelSpec
-from src.schemas import SchemaConfig, SchemaType
+from llm_noise_bias_audit.model_spec import ModelSource, ModelSpec
+from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
 
 PCT = SchemaConfig(type=SchemaType.PERCENTAGE)
 CASES = single_case("Estimate the success probability.", ground_truth=60.0)
@@ -254,7 +254,7 @@ def test_retry_then_success(monkeypatch):
     async def no_sleep(_):
         return None
 
-    monkeypatch.setattr("src.llm_runner.asyncio.sleep", no_sleep)
+    monkeypatch.setattr("llm_noise_bias_audit.llm_runner.asyncio.sleep", no_sleep)
     df = asyncio.run(run_audit(_windows(n=1), [CUSTOM], PCT, RunParams(), completion_fn=flaky))
     assert df["parse_success"].iloc[0] and calls["n"] == 3
 

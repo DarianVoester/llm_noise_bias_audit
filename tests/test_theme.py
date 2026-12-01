@@ -3,9 +3,10 @@
 import tomllib
 from pathlib import Path
 
-from ui.tab_results import CALM_PALETTE, soften_figure
+from llm_noise_bias_audit.ui.tab_results import CALM_PALETTE, soften_figure
 
-CONFIG = Path(__file__).resolve().parent.parent / ".streamlit" / "config.toml"
+CONFIG = (Path(__file__).resolve().parent.parent / "src" / "llm_noise_bias_audit" / "ui"
+          / ".streamlit" / "config.toml")
 
 
 def _luminance(hex_colour: str) -> float:

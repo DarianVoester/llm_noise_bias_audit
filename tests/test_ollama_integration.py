@@ -9,11 +9,11 @@ import asyncio
 
 import pytest
 
-from src.cases import single_case
-from src.context_engine import VariationConfig, build_windows
-from src.llm_runner import RunParams, run_audit
-from src.local_models import list_installed, ollama_status, spec_for_installed
-from src.schemas import SchemaConfig, SchemaType
+from llm_noise_bias_audit.cases import single_case
+from llm_noise_bias_audit.context_engine import VariationConfig, build_windows
+from llm_noise_bias_audit.llm_runner import RunParams, run_audit
+from llm_noise_bias_audit.local_models import list_installed, ollama_status, spec_for_installed
+from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
 
 
 @pytest.mark.ollama

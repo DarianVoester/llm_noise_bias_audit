@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Start, stop or restart the app. It runs in the background, so you can close the terminal.
+# Start, stop or restart the app from a checkout of the repository (Codespaces / Dev
+# Container). It runs in the background, so you can close the terminal. After
+# `pip install "llm-noise-bias-audit[ui]"` use the command `llm-noise-bias-audit-app` instead.
 #
 #   bash scripts/start_app.sh            start it (does nothing if it already runs)
 #   bash scripts/start_app.sh stop       stop it
@@ -7,8 +9,7 @@
 #   bash scripts/start_app.sh status     say whether it is running
 #   bash scripts/start_app.sh log        show what the app has written to its log
 #
-# The same actions are available as VS Code tasks ("App: Start", "App: Stop", ...) and as
-# buttons in the app's sidebar. Used by .devcontainer/devcontainer.json to start the app
+# The same actions are available as VS Code tasks ("App: Start", "App: Stop", ...). Used by .devcontainer/devcontainer.json to start the app
 # when a Codespace opens. In Codespaces the forwarded port 8501 stays PRIVATE.
 #
 # Settings (optional): STREAMLIT_PORT (default 8501),
@@ -16,6 +17,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+REPO_DIR="$(pwd)"
+# The app runs from its package folder, so Streamlit picks up the theme in .streamlit/.
+APP_DIR="${REPO_DIR}/src/llm_noise_bias_audit/ui"
 
 PORT="${STREAMLIT_PORT:-8501}"
 # The log lives in a private directory of the user, not in the shared /tmp (where another
@@ -76,15 +80,15 @@ start_app() {
     echo "The app does not respond. Starting it afresh ..."
     stop_app
   fi
-  if ! python -c "import streamlit" >/dev/null 2>&1; then
+  if ! python -c "import streamlit, llm_noise_bias_audit" >/dev/null 2>&1; then
     echo "The app is not installed yet. Run this once, then try again:"
-    echo "  pip install --require-hashes -r requirements.txt"
+    echo "  pip install --require-hashes -r requirements.txt && pip install --no-deps -e ."
     return 1
   fi
   echo "Starting the app (this takes a few seconds) ..."
   # Loopback only: the app has no login (see SECURITY.md, port policy).
-  setsid nohup python -m streamlit run app.py --server.port "${PORT}" \
-    --server.address 127.0.0.1 >"${LOG}" 2>&1 </dev/null &
+  (cd "${APP_DIR}" && setsid nohup python -m streamlit run app.py --server.port "${PORT}" \
+    --server.address 127.0.0.1 >"${LOG}" 2>&1 </dev/null &)
   for _ in $(seq 1 60); do
     if is_up; then
       echo "The app is running."

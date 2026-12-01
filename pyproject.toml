@@ -1,14 +1,75 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
 [project]
 name = "llm-noise-bias-audit"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Measure noise and bias of LLM judgments across isolated context windows (inspired by Kahneman, Sibony & Sunstein's 'Noise')."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Darian Vöster" }]
 requires-python = ">=3.11,<3.15"
+keywords = ["llm", "noise", "bias", "audit", "evaluation", "reliability", "statistics"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "pydantic>=2.6",
+    "httpx>=0.27",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.50",
+    "plotly>=5.20",
+]
+
+[project.scripts]
+llm-noise-bias-audit-app = "llm_noise_bias_audit.ui.launcher:main"
+llm-noise-bias-audit-check = "llm_noise_bias_audit.check_endpoint:main"
+
+[project.urls]
+Homepage = "https://github.com/DarianVoester/llm_noise_bias_audit"
+Documentation = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/USER_GUIDE.md"
+Issues = "https://github.com/DarianVoester/llm_noise_bias_audit/issues"
+Disclaimer = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md"
+
+[tool.hatch.version]
+path = "src/llm_noise_bias_audit/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/llm_noise_bias_audit"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/llm_noise_bias_audit",
+    "tests",
+    "README.md",
+    "LICENSE",
+    "DISCLAIMER.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+src = ["src", "tests"]
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
@@ -22,9 +83,11 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "B", "E501"]
-"src/presets.py" = ["E501"]
-"src/cases.py" = ["E501"]
-"src/sandbox_child.py" = ["S102"]
+"src/llm_noise_bias_audit/presets.py" = ["E501"]
+"src/llm_noise_bias_audit/cases.py" = ["E501"]
+# Analyses keep their original (reviewed) formulas; `== True` is deliberate because
+# parse_success can hold None/NaN for rows that were never parsed.
+"src/llm_noise_bias_audit/analyses/*" = ["E501", "E712"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
