@@ -33,8 +33,71 @@ The `[ui]` extra adds Streamlit and Plotly.
 
 ## Quick start in Python
 
-This first run uses the built-in practice models. They are simulations that cost nothing
-and need no account, so you can see what results look like before you connect a real model.
+One line is enough. This first run uses the built-in practice models: simulations that
+cost nothing and need no account, so you can see what results look like before you
+connect a real model.
+
+```python
+from llm_noise_bias_audit import audit
+
+report = audit("How likely is it that it rains in Berlin tomorrow? Answer in %.")
+print(report)
+```
+
+```text
+LLM noise & bias audit
+======================
+Question: How likely is it that it rains in Berlin tomorrow? Answer in %.
+Answer format: Percentage (0 to 100 %) (detected; change it with answer=...)
+Models: Steady Sage (mock), Anchored Optimist (mock), Noisy Novice (mock)
+Answers: 30 (10 per model and question), 100% in the requested format
+Analysis: How much do the answers differ from each other? (mpd_rms_noise)
+
+In short:
+  Two random answers of the same model differ on average by 7.7 units (intra-model noise).
+  ...
+```
+
+`audit()` guesses the answer format from the question (percentage, yes/no, a rating
+scale, a number) and picks the analysis that fits. Everything can be set explicitly:
+
+```python
+audit("Is this email spam? 'You won a prize!'", repetitions=20)            # flip rate
+audit("Price of a used 2018 VW Golf in euros?", truth=15000)               # bias vs. noise
+audit("Price of a used 2018 VW Golf in euros?", repetitions=20,
+      anchor="A neighbour mentioned the number 50000 yesterday.")          # anchoring
+audit("Which offer is best?", options=["A", "B", "C"])                     # categories
+audit("Rank these by importance", options=["price", "quality", "delivery"])  # ranking
+audit("Rate the essay on a scale of 1 to 10: ...", personas=True)          # roles
+audit("cases.csv")                          # several questions (columns prompt, ground_truth)
+```
+
+The report keeps everything: `report.results` (every single answer as a pandas
+DataFrame), `report.table` (one row per model), `report.save("audit.xlsx")`,
+`report.show_charts()` (with the `[ui]` extra) and `report.reanalyse("noise_audit")` to
+apply another analysis to the same answers without new requests. If settings do not fit
+together, `audit()` raises an `AuditSetupError` that says what to change. A worked
+example is in [examples/quickstart.ipynb](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/examples/quickstart.ipynb).
+
+### Real models
+
+```python
+# API keys are read from OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or
+# OPENROUTER_API_KEY, or passed as api_keys={"openai": "sk-..."}.
+report = audit("How likely is a recession in 2027? Answer in %.",
+               models=["openai/gpt-4o-mini", "anthropic/claude-haiku-4-5-20251001"])
+report = audit("...", models="cloud")          # every pre-configured model you have a key for
+report = audit("...", models="ollama")         # every model of a running Ollama
+```
+
+Before anything is sent, `audit()` estimates the number of requests and the cost and stops
+if they exceed `max_requests=200` or `max_cost_usd=1.0` (raise them if you accept more).
+OpenAI, Anthropic, Gemini and OpenRouter work with an API key. The provider bills you for
+every request, so set a spending limit there.
+
+### Step by step
+
+For full control, use the building blocks that `audit()` is made of:
 
 ```python
 from llm_noise_bias_audit import (
@@ -46,34 +109,13 @@ schema = SchemaConfig(type=SchemaType.PERCENTAGE)
 cases = single_case("How likely is it that it rains in Berlin tomorrow? Answer in %.")
 windows = build_windows(cases, VariationConfig(), schema, n=10)   # 10 fresh conversations
 df = run_audit_sync(windows, mock_model_specs(), schema, RunParams())
-
 result = run_analysis("mpd_rms_noise", df)
-print(result.interpretation)       # plain-language summary
-print(result.summary_metrics)      # the key numbers
-result.tables["per_model_table"]   # one row per model (a pandas DataFrame)
 ```
 
-`df` is an ordinary pandas DataFrame with one row per model, question and repetition, so
-you can also analyse it with your own code or save it with `to_csv_bytes(df)` /
-`to_excel_bytes(df)`.
+### Models on your own computer
 
-### Real models
-
-```python
-from llm_noise_bias_audit import cloud_model_specs, estimate_run
-
-# Keys are read from OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY,
-# or passed directly, e.g. api_keys={"openai": "sk-..."}.
-models = cloud_model_specs({})            # the pre-configured cloud models you have keys for
-print(estimate_run(windows, models, RunParams()))   # requests, estimated cost and duration
-df = run_audit_sync(windows, models, schema, RunParams())
-```
-
-OpenAI, Anthropic, Gemini and OpenRouter work with an API key. The provider bills you for
-every request, so set a spending limit there.
-
-Models on your own computer work too: start [Ollama](https://ollama.com/download), download
-a model with `ollama pull gemma3:1b` and select it in the app, or describe any
+Start [Ollama](https://ollama.com/download), download a model with `ollama pull gemma3:1b`
+and use `audit(..., models="ollama/gemma3:1b")` or select it in the app. Or describe any
 OpenAI-compatible server (LM Studio, llama.cpp, vLLM, ...) in a `models.toml` file
 (template: `models.example.toml` in the package, guide:
 [BRING_YOUR_OWN_MODEL.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/BRING_YOUR_OWN_MODEL.md)). The file lives in your
@@ -152,24 +194,25 @@ lets you repeat the run.
 The app has a light and a dark theme and follows your system setting. To switch by hand,
 open the menu at the top right, then **Settings → Theme**.
 
-| Preset id | Use it with |
+| Preset id | Chosen automatically by `audit()` when ... |
 |---|---|
-| `mse_decomposition` | `run_analysis("mse_decomposition", df, ground_truth=42.0)` |
-| `mpd_rms_noise` | numbers, percentages, ratings |
-| `noise_audit` | at least 2 questions and 2 models |
-| `categorical_stability` | yes/no, categories |
-| `anchoring_framing_effect` | `VariationConfig(mode=VariationMode.ANCHOR, ...)` or `FRAMING` |
-| `ranking_stability` | rankings |
+| `mse_decomposition` | you pass the correct answer: `truth=42` |
+| `mpd_rms_noise` | the answer is a number, a percentage or a rating |
+| `noise_audit` | you ask for it with `analysis="noise_audit"` (needs 2+ questions and 2+ models) |
+| `categorical_stability` | the answer is yes/no or one of several `options` |
+| `anchoring_framing_effect` | you pass `anchor="..."` or `framing=("...", "...")` |
+| `ranking_stability` | the question asks to rank `options` |
 
 `PRESETS_BY_ID[preset_id]` holds the plain-language explanation of each analysis
 (`plain_english_summary`, `how_to_interpret`) and its source code (`.code`). Charts are
-included in `result.figures` when Plotly is installed (it comes with `[ui]`).
+included in `report.figures` when Plotly is installed (it comes with `[ui]`).
 
 ## How the code is organised
 
 ```text
 src/llm_noise_bias_audit/
   __init__.py           public API (see the quick start)
+  quick.py              audit(): the one-line entry point and AuditReport
   config.py             defaults, cloud + local model catalogs
   schemas.py            7 answer formats: strict instructions, validation, repair prompt
   cases.py              single question / CSV files with several questions

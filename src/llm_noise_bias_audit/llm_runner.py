@@ -454,8 +454,19 @@ async def run_audit(
 
 
 def run_audit_sync(*args: Any, **kwargs: Any) -> pd.DataFrame:
-    """Synchronous wrapper for Streamlit scripts."""
-    return asyncio.run(run_audit(*args, **kwargs))
+    """Synchronous wrapper around :func:`run_audit` (scripts, Streamlit, Jupyter).
+
+    Jupyter already runs an event loop, where ``asyncio.run`` is not allowed; the audit
+    then runs in a helper thread with its own loop.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:  # no loop running: the normal case in scripts
+        return asyncio.run(run_audit(*args, **kwargs))
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, run_audit(*args, **kwargs)).result()
 
 
 def parse_success_summary(df: pd.DataFrame) -> pd.DataFrame:

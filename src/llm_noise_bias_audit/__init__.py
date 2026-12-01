@@ -2,16 +2,13 @@
 
 Quick start (no API key needed, uses the built-in practice models)::
 
-    from llm_noise_bias_audit import (
-        RunParams, SchemaConfig, SchemaType, VariationConfig,
-        build_windows, mock_model_specs, run_analysis, run_audit_sync, single_case,
-    )
+    from llm_noise_bias_audit import audit
 
-    schema = SchemaConfig(type=SchemaType.PERCENTAGE)
-    cases = single_case("How likely is it that it rains in Berlin tomorrow? Answer in %.")
-    windows = build_windows(cases, VariationConfig(), schema, n=10)
-    df = run_audit_sync(windows, mock_model_specs(), schema, RunParams())
-    print(run_analysis("mpd_rms_noise", df).summary_metrics)
+    report = audit("How likely is it that it rains in Berlin tomorrow? Answer in %.")
+    print(report)
+
+For full control use the building blocks: ``build_windows``, ``run_audit_sync`` and
+``run_analysis``.
 
 The optional web app is installed with ``pip install "llm-noise-bias-audit[ui]"`` and
 started with the command ``llm-noise-bias-audit-app``.
@@ -54,6 +51,12 @@ from llm_noise_bias_audit.model_registry import (  # noqa: E402
 )
 from llm_noise_bias_audit.model_spec import ModelSource, ModelSpec  # noqa: E402
 from llm_noise_bias_audit.presets import PRESETS, PRESETS_BY_ID, Preset, presets_for_schema  # noqa: E402
+from llm_noise_bias_audit.quick import (  # noqa: E402
+    AuditReport,
+    AuditSetupError,
+    audit,
+    detect_answer_format,
+)
 from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType  # noqa: E402
 
 __all__ = [
@@ -61,6 +64,8 @@ __all__ = [
     "PRESETS",
     "PRESETS_BY_ID",
     "AnalysisResult",
+    "AuditReport",
+    "AuditSetupError",
     "Case",
     "CaseSetError",
     "ContextWindow",
@@ -73,12 +78,14 @@ __all__ = [
     "VariationConfig",
     "VariationMode",
     "__version__",
+    "audit",
     "build_run_config",
     "build_windows",
     "cases_from_csv",
     "cases_from_dataframe",
     "cloud_model_specs",
     "custom_cloud_spec",
+    "detect_answer_format",
     "estimate_run",
     "load_custom_registry",
     "mock_model_specs",

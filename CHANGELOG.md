@@ -13,8 +13,12 @@ First release as an installable Python package on PyPI.
 
 - `pip install llm-noise-bias-audit` installs the library; the web app comes with the
   optional extra `pip install "llm-noise-bias-audit[ui]"`.
+- `audit()`: a whole audit in one line. It guesses the answer format from the question,
+  picks the fitting analysis, checks costs before sending anything and returns an
+  `AuditReport` that prints as a plain-language summary.
 - Public API in `llm_noise_bias_audit` (see the README quick start), including
   `run_analysis()` and `AnalysisResult` for the six built-in analyses.
+- `run_audit_sync()` also works inside Jupyter notebooks (a running event loop).
 - Command `llm-noise-bias-audit-app` starts the web app on `127.0.0.1`.
 - Command `llm-noise-bias-audit-check` tests a model server (formerly
   `python -m scripts.check_endpoint`).
