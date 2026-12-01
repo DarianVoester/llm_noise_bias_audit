@@ -1,11 +1,13 @@
 # =============================================================================
 # models.example.toml - template for YOUR OWN models ("Bring Your Own Model")
 # =============================================================================
-# 1. Copy this file:      cp models/models.example.toml models/models.toml
+# 1. Save a copy as ~/.config/llm-noise-bias-audit/models.toml
+#    (Windows: %APPDATA%\llm-noise-bias-audit\models.toml), or anywhere you like and
+#    point the environment variable LLM_NOISE_MODELS_FILE to it.
 # 2. Edit / uncomment the entries you need.
-# 3. In the app: Models tab -> "Reload registry".
+# 3. In the app: tab "More models" -> "Reload the file".
 #
-# models/models.toml is git-ignored, so your private endpoints stay private.
+# Keep the file out of version control, so your private endpoints stay private.
 # NEVER put API keys here - use `api_key_env` with the NAME of an environment
 # variable or GitHub Codespaces Secret instead. Give every server a variable of its
 # own: OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN and similar are refused here,
@@ -52,7 +54,7 @@
 # [[model]]
 # id           = "ollama-mymodel"
 # provider     = "ollama"
-# model        = "my-imported-model:latest"     # created with scripts/import_gguf.sh
+# model        = "my-imported-model:latest"     # created with `ollama create`
 # api_base     = "http://127.0.0.1:11434"
 
 # --- Example 5: model that rejects the "system" role --------------------------

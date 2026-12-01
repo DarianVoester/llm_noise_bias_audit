@@ -1,61 +1,45 @@
 # Bring Your Own Model
 
-You can test your own local model in the app without writing any Python. Which of the four
-ways you use depends on what you already have:
+You can test your own model in the app without writing any Python, or from Python with
+the library. There are two ways, depending on what you already have:
 
 | You have | Use |
 |---|---|
-| a model name from ollama.com | [1. Name from ollama.com](#1-name-from-ollamacom) |
-| a GGUF model on Hugging Face | [2. Model from Hugging Face](#2-model-from-hugging-face) |
-| a `.gguf` file on disk, for example your own fine-tune | [3. Model file](#3-model-file-gguf) |
-| a server that is already running (LM Studio, llama.cpp, vLLM, LocalAI and others) | [4. Model server](#4-a-model-server-that-is-already-running) |
+| a model in Ollama (from ollama.com, from Hugging Face, or your own `.gguf` file) | [1. Ollama](#1-models-in-ollama) |
+| a server that is already running (LM Studio, llama.cpp, vLLM, LocalAI and others) | [2. Model server](#2-a-model-server-that-is-already-running) |
 
-The first three need Ollama. Install it with `bash scripts/install_ollama.sh`. The script
-fetches a pinned version, verifies its checksum and makes Ollama listen on `127.0.0.1` only.
-
-Everything below happens in the tab **More models**, in the section *Connect a model of
-your own*.
+This project does not install Ollama or download models for you. Use the tools of Ollama
+or of your model server for that, and check the license of every model you download.
 
 ## What "local" means
 
-In GitHub Codespaces, "local" is the Codespace itself: a virtual machine with 2 CPU cores,
-8 GB RAM and, by default, no GPU. A model that runs on your laptop, in LM Studio for
-example, cannot be reached from a Codespace in the cloud.
+On your own computer, "local" is that computer. In GitHub Codespaces, "local" is the
+Codespace itself: a virtual machine with 2 CPU cores, 8 GB RAM and, by default, no GPU. A
+model that runs on your laptop, in LM Studio for example, cannot be reached from a
+Codespace in the cloud.
 
-On your own machine, open the repository with **VS Code → Dev Containers: Reopen in
-Container**. Servers that run on the host are then reachable at
-`http://host.docker.internal:<port>`.
+In a Dev Container (**VS Code → Dev Containers: Reopen in Container**), servers that run
+on the host are reachable at `http://host.docker.internal:<port>`.
 
-## 1. Name from ollama.com
+## 1. Models in Ollama
 
-Open the sub-tab **Name from ollama.com**, type a name such as `qwen3:1.7b`, confirm that
-you checked the license and the size, and press **Download**.
-
-From the command line: `bash scripts/pull_starter_model.sh qwen3:1.7b`
-
-## 2. Model from Hugging Face
-
-Open the sub-tab **Model from Hugging Face** and paste `hf.co/<user>/<repo>` or
-`hf.co/<user>/<repo>:<quantization>`, for example
-`hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M`. If you leave out the quantization,
-Ollama takes `Q4_K_M` when the repository has it.
-
-## 3. Model file (.gguf)
-
-Files up to 8 GB can be uploaded in the sub-tab **Model file (.gguf)**. For larger files,
-and for anything you want to script, use the command line:
+Install Ollama from <https://ollama.com/download> and start it. Then download or import a
+model with Ollama's own commands:
 
 ```bash
-bash scripts/import_gguf.sh path/to/my-model.gguf my-finetune            # template from GGUF metadata
-bash scripts/import_gguf.sh path/to/my-model.gguf my-finetune --template chatml
-bash scripts/import_gguf.sh base.gguf my-lora --adapter my-lora-adapter.gguf
+ollama pull qwen3:1.7b                                         # from ollama.com
+ollama pull hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M  # a GGUF model on Hugging Face
+ollama create my-finetune -f Modelfile                         # your own .gguf file
 ```
 
-The chat templates are in `models/modelfiles/` (`chatml`, `llama3`, `gemma`, `mistral`). If
-yours is missing, add a `.tmpl` file there. A wrong template is the most common reason for
-nonsense output, so try another one if the answers look odd.
+For your own `.gguf` file, the `Modelfile` contains at least `FROM ./my-model.gguf`; see
+the [Ollama documentation](https://github.com/ollama/ollama/blob/main/docs/modelfile.md)
+for chat templates. A wrong template is the most common reason for nonsense output.
 
-## 4. A model server that is already running
+Every model in a running Ollama appears in the app's sidebar (switch practice mode off
+first) and in the tab **More models**. Keep Ollama on `127.0.0.1`; it has no login.
+
+## 2. A model server that is already running
 
 Any server that speaks the OpenAI Chat Completions API will work. These are the usual
 default addresses. Check your server's documentation to be sure.
@@ -70,15 +54,19 @@ default addresses. Check your server's documentation to be sure.
 
 ### With the form in the app
 
-Open the sub-tab **A model server that is already running**. Pick the server type, give the
+Open the tab **More models**, section *Connect a model of your own*. Pick the server type, give the
 model a short name of your choice, and enter the model name the server expects and its
 address. Press **Test the connection**. Then choose **Use until I close the app** or **Save
-permanently**, which writes the entry to `models/models.toml`.
+permanently**, which writes the entry to your `models.toml` (see below).
 
 ### With the config file
 
+The file is `~/.config/llm-noise-bias-audit/models.toml` (on Windows
+`%APPDATA%\llm-noise-bias-audit\models.toml`). Set the environment variable
+`LLM_NOISE_MODELS_FILE` to use another file. A commented template is printed by:
+
 ```bash
-cp models/models.example.toml models/models.toml   # git-ignored
+python -c "from llm_noise_bias_audit.config import CUSTOM_MODELS_EXAMPLE_FILE as f; print(f.read_text())"
 ```
 
 ```toml
@@ -99,9 +87,9 @@ reason and still loads the other entries.
 ### From the command line
 
 ```bash
-python -m scripts.check_endpoint --base-url http://127.0.0.1:8080/v1 --model my-finetune
-python -m scripts.check_endpoint --ollama gemma3:270m
-python -m scripts.check_endpoint --registry-id llamacpp-ft
+llm-noise-bias-audit-check --base-url http://127.0.0.1:8080/v1 --model my-finetune
+llm-noise-bias-audit-check --ollama gemma3:270m
+llm-noise-bias-audit-check --registry-id llamacpp-ft
 ```
 
 ### What the connection test checks
@@ -119,7 +107,7 @@ what the model actually supported.
 
 ## Security rules
 
-These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](../DISCLAIMER.md)):
+These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md)):
 
 - Custom URLs are limited to loopback, private networks and `host.docker.internal`.
   Public hosts need `allow_public_endpoint = true`. Your prompts then leave the machine.
@@ -134,7 +122,7 @@ These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](../
   for local and private-network servers.
 - Redirects are not followed, and proxy settings of the environment (`HTTP_PROXY`, ...)
   are ignored for local servers.
-- Model names are validated; shell commands are designed not to interpolate user input.
+- Model names are validated.
 - Never expose port 11434 (Ollama has no authentication).
 - You are responsible for the licenses of the weights you download or import.
 
@@ -144,7 +132,7 @@ These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](../
 |---|---|
 | `Connection refused` | The server is not running, the port is wrong, or (in Codespaces) the server runs on your laptop. |
 | `404 model not found` | The model name is not the one the server expects. The connection test lists the names it found. |
-| Nonsense or endless output | The chat template is wrong. Import again with `--template`. |
+| Nonsense or endless output | The chat template is wrong. Set `TEMPLATE` in the Modelfile and run `ollama create` again. |
 | Many answers in the wrong form | Small models tend to ignore formats. Try a larger model, JSON mode, or the rating or yes/no format. |
 | Out of memory, or the process is killed | Use a smaller or more strongly quantized model (Q4) and close other models. |
 | Very slow | The model runs on the CPU. Use fewer repetitions, a model of at most 3B parameters, or a 4-core Codespace. |

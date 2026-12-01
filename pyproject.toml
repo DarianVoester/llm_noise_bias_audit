@@ -64,6 +64,7 @@ include = [
     "DISCLAIMER.md",
     "SECURITY.md",
     "CHANGELOG.md",
+    "RELEASING.md",
 ]
 
 [tool.ruff]

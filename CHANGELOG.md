@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
+breaking changes.
+
+## [0.1.0] - unreleased
+
+First release as an installable Python package on PyPI.
+
+### Added
+
+- `pip install llm-noise-bias-audit` installs the library; the web app comes with the
+  optional extra `pip install "llm-noise-bias-audit[ui]"`.
+- Public API in `llm_noise_bias_audit` (see the README quick start), including
+  `run_analysis()` and `AnalysisResult` for the six built-in analyses.
+- Command `llm-noise-bias-audit-app` starts the web app on `127.0.0.1`.
+- Command `llm-noise-bias-audit-check` tests a model server (formerly
+  `python -m scripts.check_endpoint`).
+- Release workflow with PyPI Trusted Publishing (`.github/workflows/release.yml`).
+- Python 3.13 in CI.
+
+### Changed
+
+- Code moved to `src/llm_noise_bias_audit/` (library) and
+  `src/llm_noise_bias_audit/ui/` (app). Imports change from `src.…` / `ui.…` to
+  `llm_noise_bias_audit.…`.
+- The six analyses are ordinary Python modules in `llm_noise_bias_audit/analyses/`. Their
+  results are unchanged. Charts are produced only when Plotly is installed.
+- Your own models are saved in `~/.config/llm-noise-bias-audit/models.toml` (Windows:
+  `%APPDATA%`), no longer in `models/models.toml` of the repository. Set
+  `LLM_NOISE_MODELS_FILE` to choose the file.
+- `build_windows()` uses a default `design_seed` (42) when none is given.
+
+### Removed
+
+- The analysis-code editor in the app and the sandbox that ran edited code
+  (`evaluator.py`, `sandbox_child.py`). The app shows the analysis code read-only.
+- Installing Ollama, downloading, deleting and importing models
+  (`scripts/install_ollama.sh`, `pull_starter_model.sh`, `import_gguf.*`,
+  `models/modelfiles/`). Use Ollama's own tools; the library uses models of a running
+  Ollama server.
+- The restart / stop buttons in the app's sidebar. Stop the app with Ctrl+C; in
+  Codespaces, `scripts/start_app.sh` still works.

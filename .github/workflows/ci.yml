@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       # Actions are pinned to a commit: a version tag can be moved to other code later.
       # Dependabot (.github/dependabot.yml) updates the hash and the version comment.

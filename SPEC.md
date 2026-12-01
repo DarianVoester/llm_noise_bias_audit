@@ -6,6 +6,13 @@
 > design goals and intended behaviour, not guaranteed properties. See README section
 > "AI-Assisted Development" and [DISCLAIMER.md](DISCLAIMER.md).
 
+> **Status note (library release 0.1.0):** The project is now also a Python library
+> (`pip install llm-noise-bias-audit`, app via the `[ui]` extra). Since then the
+> analysis-code editor and its sandbox, and the Ollama installer, model download and GGUF
+> import, are no longer part of the project. Sections below that describe them are kept
+> for history. The current behaviour is described in README.md, SECURITY.md and
+> CHANGELOG.md.
+
 > **Positioning:** This is a **research prototype / educational tool** for single-user use
 > in GitHub Codespaces or a local dev container. It is NOT designed for public
 > multi-user hosting.
