@@ -82,5 +82,6 @@ guaranteed response time, no obligation to fix, and no bug bounty.
 ## Supported versions
 
 There are no supported versions in the sense of a maintenance commitment. If security
-fixes are made, they go to the latest commit on `main` and, when a release is made, to the
-latest version on PyPI only.
+fixes to the library are made, they go to the latest commit on `library-package` and, when
+a release is made, to the latest version on PyPI only. The original app on `main` is
+separate.

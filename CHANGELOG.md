@@ -7,7 +7,10 @@ breaking changes.
 
 ## [0.1.0] - unreleased
 
-First release as an installable Python package on PyPI.
+First release as an installable Python package on PyPI. The library is developed on the
+branch `library-package` and released with tags that start with `lib-v`. The original app
+stays on `main`; its GitHub release `v0.1.0` is not this package. "Changed" and "Removed"
+below compare the library with that app.
 
 ### Added
 

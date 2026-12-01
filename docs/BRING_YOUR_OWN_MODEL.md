@@ -107,7 +107,7 @@ what the model actually supported.
 
 ## Security rules
 
-These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md)):
+These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/DISCLAIMER.md)):
 
 - Custom URLs are limited to loopback, private networks and `host.docker.internal`.
   Public hosts need `allow_public_endpoint = true`. Your prompts then leave the machine.

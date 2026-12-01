@@ -45,9 +45,9 @@ llm-noise-bias-audit-check = "llm_noise_bias_audit.check_endpoint:main"
 
 [project.urls]
 Homepage = "https://github.com/DarianVoester/llm_noise_bias_audit"
-Documentation = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/USER_GUIDE.md"
+Documentation = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/docs/USER_GUIDE.md"
 Issues = "https://github.com/DarianVoester/llm_noise_bias_audit/issues"
-Disclaimer = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md"
+Disclaimer = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/DISCLAIMER.md"
 
 [tool.hatch.version]
 path = "src/llm_noise_bias_audit/__init__.py"

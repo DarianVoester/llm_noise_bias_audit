@@ -1,6 +1,6 @@
 # LLM Noise & Bias Audit
 
-[![CI](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml/badge.svg)](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml)
+[![CI](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml/badge.svg?branch=library-package)](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml?query=branch%3Alibrary-package)
 [![PyPI](https://img.shields.io/pypi/v/llm-noise-bias-audit)](https://pypi.org/project/llm-noise-bias-audit/)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
@@ -19,7 +19,7 @@ an explanation in plain words.
 > **Free, non-commercial research prototype by a private individual, provided "AS IS"
 > without warranty.** You run it yourself and are responsible for your API keys, costs,
 > data, provider terms and model licenses. Not for decisions about individual people. See
-> [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md) and [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/SECURITY.md).
+> [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/DISCLAIMER.md) and [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/SECURITY.md).
 
 ## Install
 
@@ -77,7 +77,7 @@ DataFrame), `report.table` (one row per model), `report.save("audit.xlsx")`,
 `report.show_charts()` (with the `[ui]` extra) and `report.reanalyse("noise_audit")` to
 apply another analysis to the same answers without new requests. If settings do not fit
 together, `audit()` raises an `AuditSetupError` that says what to change. A worked
-example is in [examples/quickstart.ipynb](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/examples/quickstart.ipynb).
+example is in [examples/quickstart.ipynb](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/examples/quickstart.ipynb).
 
 ### More one-liners
 
@@ -129,6 +129,7 @@ print(check_model("openai/gpt-4o-mini"))
 
 report = load_report("audit.xlsx")
 # answers saved earlier with report.save(...) or the app's download, analysed again
+```
 
 ### Real models
 
@@ -169,7 +170,7 @@ Start [Ollama](https://ollama.com/download), download a model with `ollama pull 
 and use `audit(..., models="ollama/gemma3:1b")` or select it in the app. Or describe any
 OpenAI-compatible server (LM Studio, llama.cpp, vLLM, ...) in a `models.toml` file
 (template: `models.example.toml` in the package, guide:
-[BRING_YOUR_OWN_MODEL.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/BRING_YOUR_OWN_MODEL.md)). The file lives in your
+[BRING_YOUR_OWN_MODEL.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/docs/BRING_YOUR_OWN_MODEL.md)). The file lives in your
 user config folder (`~/.config/llm-noise-bias-audit/models.toml`, on Windows under
 `%APPDATA%`); set `LLM_NOISE_MODELS_FILE` to use another path. Check a server with:
 
@@ -185,7 +186,7 @@ llm-noise-bias-audit-app
 ```
 
 The app opens in your browser at `http://localhost:8501`. On the page **Start here**,
-choose a test and press **Run the test**. The [User Guide](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/USER_GUIDE.md) walks
+choose a test and press **Run the test**. The [User Guide](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/docs/USER_GUIDE.md) walks
 through the first run, explains which settings belong together and shows how to read the
 results. Stop the app with **Ctrl+C** in the terminal.
 
@@ -194,9 +195,13 @@ computer, not from other machines on the network. Leave it that way, because any
 reach the app can use your API keys. Extra arguments go to Streamlit, e.g.
 `llm-noise-bias-audit-app --server.port 8502`.
 
-Without installing anything, you can also try the app in GitHub Codespaces: open the
-[repository](https://github.com/DarianVoester/llm_noise_bias_audit), click **Code →
-Codespaces → Create codespace** and wait; the app starts by itself.
+Without installing anything, you can also try the app in GitHub Codespaces. There are two
+versions, and each one starts by itself:
+
+- [This version](https://codespaces.new/DarianVoester/llm_noise_bias_audit/tree/library-package)
+  (branch `library-package`)
+- [The original app](https://codespaces.new/DarianVoester/llm_noise_bias_audit/tree/main)
+  (branch `main`), which is kept separately and is not changed by the library
 
 ## What you can test
 
@@ -299,7 +304,8 @@ guaranteed.
 ## Development
 
 ```bash
-git clone https://github.com/DarianVoester/llm_noise_bias_audit && cd llm_noise_bias_audit
+git clone -b library-package https://github.com/DarianVoester/llm_noise_bias_audit
+cd llm_noise_bias_audit
 python -m venv .venv && source .venv/bin/activate
 pip install --require-hashes -r requirements.txt
 pip install --require-hashes -r requirements-dev.txt
@@ -310,7 +316,7 @@ pytest -m ollama       # optional: round trip with a real local model
 bash scripts/start_app.sh   # start / stop / restart the app in the background
 ```
 
-Release steps: [RELEASING.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/RELEASING.md). Changes: [CHANGELOG.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/CHANGELOG.md).
+Release steps: [RELEASING.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/RELEASING.md). Changes: [CHANGELOG.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/CHANGELOG.md).
 
 ## Security
 
@@ -325,7 +331,7 @@ The development dependencies are hash-pinned and checked with `pip-audit` in CI,
 GitHub Actions are pinned to commits. Releases are published from GitHub Actions with PyPI
 Trusted Publishing, so no upload token is stored anywhere. LLM calls use a small in-house
 `httpx` client instead of a large SDK. Exports are designed to escape spreadsheet formulas
-(cells and column headers) and to leave out keys. Details: [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/SECURITY.md).
+(cells and column headers) and to leave out keys. Details: [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/SECURITY.md).
 
 ## AI-Assisted Development
 
@@ -334,17 +340,17 @@ Claude**, and the code was written with an AI coding agent.
 AI-generated code can contain errors. The code has **not** necessarily been reviewed line by
 line, and the automated tests cover only some cases. Neither guarantees correctness,
 completeness or security. Check the results yourself before relying on them. Contribution
-rules: [CONTRIBUTING.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/CONTRIBUTING.md).
+rules: [CONTRIBUTING.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/CONTRIBUTING.md).
 
 ## Licenses
 
-Code: [MIT](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/LICENSE), provided "AS IS". Models you use with this library are
+Code: [MIT](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/LICENSE), provided "AS IS". Models you use with this library are
 third-party products under their own licenses and terms (e.g. Apache-2.0 for Qwen3, Gemma
 Terms of Use, Llama 3.2 Community License, the terms of OpenAI, Anthropic or Google). This
 project does not distribute any model weights and is not affiliated with any model provider.
 The book *Noise* is cited for its concepts only; this project is not affiliated with its
 authors.
 
-**Disclaimer & liability:** see [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/DISCLAIMER.md). In short: it is
+**Disclaimer & liability:** see [DISCLAIMER.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/DISCLAIMER.md). In short: it is
 non-commercial, comes with no warranty, and liability is limited as far as the law allows.
 You are responsible for your own use, data and costs.

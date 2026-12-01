@@ -14,7 +14,7 @@ from llm_noise_bias_audit.ui.tab_editor import analysis_label, run_panel, short_
 from llm_noise_bias_audit.ui.tab_setup import SetupResult
 
 PENDING_KEY = "_pending_recipe"
-USER_GUIDE_URL = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/main/docs/USER_GUIDE.md"
+USER_GUIDE_URL = "https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/docs/USER_GUIDE.md"
 
 
 def apply_pending_recipe() -> None:
