@@ -521,26 +521,43 @@ class AuditReport:
                                       if t.level in ("error", "warning")]
         if notes:
             lines += ["", "Please note:"] + [f"  - {n}" for n in dict.fromkeys(notes)]
-        lines += ["", "More: report.results (every answer), report.table, report.figures, "
-                      "report.save('audit.xlsx'). Research use only; see the disclaimer."]
+        lines += ["", "More: report.results (every answer), report.table, report.show_charts(), "
+                      "report.save('report.html') to share, report.save('audit.xlsx') for all "
+                      "data. Research use only; see the disclaimer."]
         return "\n".join(lines)
 
     def __str__(self) -> str:
         return self.summary()
 
-    def _repr_markdown_(self) -> str:  # Jupyter
+    def _repr_markdown_(self) -> str:  # plain-text fallback for notebook front ends
         return "```text\n" + self.summary() + "\n```"
+
+    def _repr_html_(self) -> str:  # Jupyter: headings and real tables
+        from llm_noise_bias_audit.report_html import report_body
+
+        return ('<div style="max-width:960px">' + report_body(self, charts=False)
+                + "<p><small>Charts: report.show_charts(). Every answer: report.results. "
+                  "Share it: report.save('report.html').</small></p></div>")
 
     # -- actions --
     def save(self, path: str | Path) -> Path:
-        """Save the answers (and, for .xlsx, the analysis tables and settings)."""
-        p = Path(path)
-        if p.suffix.lower() == ".xlsx":
+        """Save the report.
+
+        ``.html``: a readable page with summary, tables and charts, to open in any browser,
+        share or print. ``.xlsx``: every answer plus the analysis tables and settings
+        (``load_report`` can read it again). ``.csv``: every answer.
+        """
+        p = Path(path).expanduser()
+        if p.suffix.lower() == ".html":
+            from llm_noise_bias_audit.report_html import to_html
+
+            p.write_text(to_html(self), encoding="utf-8")
+        elif p.suffix.lower() == ".xlsx":
             p.write_bytes(to_excel_bytes(self.results, self.analysis.tables, self.run_config))
         elif p.suffix.lower() == ".csv":
             p.write_bytes(to_csv_bytes(self.results))
         else:
-            raise ValueError("Use a file name ending in .xlsx or .csv.")
+            raise ValueError("Use a file name ending in .html, .xlsx or .csv.")
         return p
 
     def show_charts(self) -> None:
@@ -738,9 +755,28 @@ def _plan(question: str | Sequence[str] | Path, *,
                  truth=truth, api_keys=api_keys)
 
 
+def _duration(seconds: float) -> str:
+    if seconds < 60:
+        return f"{max(1, round(seconds))} s"
+    return f"{round(seconds / 60)} min"
+
+
+def _plan_line(plan: _Plan) -> str:
+    """One line before sending: how many requests, roughly what they cost and take."""
+    est = plan.estimate
+    cost = "free" if all(m.is_local for m in plan.models) else (
+        f"about ${est.est_cost_usd:.2f}" + (" plus unknown prices" if est.unknown_cost_models
+                                            else ""))
+    return (f"Sending {est.calls} requests to {len(plan.models)} model(s): {cost}, "
+            f"about {_duration(est.est_seconds)}. Stop with Ctrl+C (in Jupyter: the stop "
+            "button).")
+
+
 def _execute(plan: _Plan, progress: bool | None = None) -> AuditReport:
     if progress is None:
         progress = any(m.source != ModelSource.MOCK for m in plan.models)
+    if progress:
+        print(_plan_line(plan), flush=True)
 
     def _progress(done: int, total: int) -> None:  # one line that updates itself
         print(f"\r{done} of {total} answers received", end="\n" if done == total else "",

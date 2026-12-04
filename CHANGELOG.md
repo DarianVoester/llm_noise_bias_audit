@@ -46,6 +46,17 @@ below compare the library with that app.
 - A warning for cloud model ids that are not in the built-in list (often a typo; their
   price is unknown, so only `max_requests` limits them).
 - `py.typed`: editors and type checkers see the type hints. Python 3.14 is supported.
+- Terminal command `llm-noise-bias-audit`: audits without writing Python
+  (`llm-noise-bias-audit "Is this spam?"`), plus `estimate`, `compare`, `anchoring`,
+  `framing`, `order`, `check`, `open` (a saved report) and `app`. `--ask-key` asks for an
+  API key with hidden input.
+- `report.save("report.html")`: a self-contained page with summary, explanations, tables
+  and charts, to open in any browser, share or print (light and dark mode).
+- Jupyter shows a report as a formatted page with real tables.
+- Before requests go to real models, one line says how many, roughly what they cost and
+  how long they take.
+- `docs/GETTING_STARTED.md`: from an empty computer to a first report, step by step,
+  including API keys, spending limits, Ollama and common problems.
 - Command `llm-noise-bias-audit-app` starts the web app on `127.0.0.1`.
 - Command `llm-noise-bias-audit-check` tests a model server (formerly
   `python -m scripts.check_endpoint`).

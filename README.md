@@ -32,6 +32,30 @@ Python 3.11 to 3.14. The library needs pandas, NumPy, SciPy, pydantic, httpx, op
 defusedxml.
 The `[ui]` extra adds Streamlit and Plotly.
 
+**New to Python?** [Getting started](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/docs/GETTING_STARTED.md) takes you from an empty
+computer to a first report in about ten minutes, step by step.
+
+## Quick start in the terminal
+
+No code needed:
+
+```bash
+llm-noise-bias-audit "Is this email spam? 'You won a prize!'" --save report.html
+```
+
+The summary appears in the terminal, and `report.html` opens in any browser, with
+explanations and charts, ready to share or print. More commands:
+
+```bash
+llm-noise-bias-audit estimate "Is this spam?" --models cloud -n 20    # cost, nothing sent
+llm-noise-bias-audit compare "How likely is a recession in 2027? Answer in %."
+llm-noise-bias-audit anchoring "Price of a used 2018 VW Golf in euros?" --anchor 50000
+llm-noise-bias-audit check openai/gpt-4o-mini --ask-key openai       # key with hidden input
+llm-noise-bias-audit open audit.xlsx --analysis noise                 # saved answers again
+llm-noise-bias-audit app                                              # the web app
+llm-noise-bias-audit --help
+```
+
 ## Quick start in Python
 
 One line is enough. This first run uses the built-in practice models: simulations that
@@ -74,7 +98,8 @@ audit("cases.csv")                          # several questions (columns prompt,
 ```
 
 The report keeps everything: `report.results` (every single answer as a pandas
-DataFrame), `report.table` (one row per model), `report.save("audit.xlsx")`,
+DataFrame), `report.table` (one row per model), `report.save("report.html")` (a page to
+read, share or print), `report.save("audit.xlsx")` (all data),
 `report.show_charts()` (with the `[ui]` extra) and `report.reanalyse("noise_audit")` to
 apply another analysis to the same answers without new requests. If settings do not fit
 together, `audit()` raises an `AuditSetupError` that says what to change. A worked
@@ -197,7 +222,7 @@ llm-noise-bias-audit-check --base-url http://127.0.0.1:8080/v1 --model my-model
 
 ```bash
 pip install "llm-noise-bias-audit[ui]"
-llm-noise-bias-audit-app
+llm-noise-bias-audit app          # or: llm-noise-bias-audit-app
 ```
 
 The app opens in your browser at `http://localhost:8501`. On the page **Start here**,
@@ -286,7 +311,9 @@ src/llm_noise_bias_audit/
   quick.py              audit(): the one-line entry point and AuditReport
   compare.py            estimate, compare_models, assert_stable, compare_runs
   effects.py            anchoring_test, framing_test, order_test
-  tools.py              check_model, load_report
+  tools.py              set_api_key, check_model, load_report
+  report_html.py        the report as an HTML page (report.save("report.html"), Jupyter)
+  cli.py                the terminal command llm-noise-bias-audit
   config.py             defaults, cloud + local model catalogs
   schemas.py            7 answer formats: strict instructions, validation, repair prompt
   cases.py              single question / CSV files with several questions

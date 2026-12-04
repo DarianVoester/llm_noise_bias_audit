@@ -44,6 +44,7 @@ ui = [
 ]
 
 [project.scripts]
+llm-noise-bias-audit = "llm_noise_bias_audit.cli:main"
 llm-noise-bias-audit-app = "llm_noise_bias_audit.ui.launcher:main"
 llm-noise-bias-audit-check = "llm_noise_bias_audit.check_endpoint:main"
 
@@ -69,6 +70,7 @@ include = [
     "SECURITY.md",
     "CHANGELOG.md",
     "RELEASING.md",
+    "docs",
 ]
 
 [tool.ruff]
