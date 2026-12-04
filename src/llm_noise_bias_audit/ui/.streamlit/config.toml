@@ -94,3 +94,6 @@ enableCORS = true
 
 [client]
 showErrorDetails = "none"
+# Hide developer items such as "Deploy" (it would offer to publish the app); the menu with
+# Settings (theme) stays.
+toolbarMode = "viewer"

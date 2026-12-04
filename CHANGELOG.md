@@ -73,6 +73,8 @@ below compare the library with that app.
 - CI and release: Python 3.14 in the test matrix, `pip-audit` also for the development
   tools and before every release, a smoke test of the built wheel, time limits for every
   job, and a seven-day cooldown in the Dependabot configuration.
+- TestPyPI rehearsals upload `X.Y.Z.devN`, so they can be repeated (tags `lib-test-vX.Y.Z`,
+  `lib-test-vX.Y.Z-2`, ...) and never use up the real version number.
 
 - Code moved to `src/llm_noise_bias_audit/` (library) and
   `src/llm_noise_bias_audit/ui/` (app). Imports change from `src.…` / `ui.…` to

@@ -45,7 +45,10 @@ library: GitHub could show it as the "Latest" release in place of the original a
 1. Update the version in `src/llm_noise_bias_audit/__init__.py` and move the entries in
    `CHANGELOG.md` from "unreleased" to the version with today's date. Push that to
    `library-package` and wait until CI is green.
-2. Rehearsal on TestPyPI: push a test tag that matches the version (here `0.1.0`):
+2. Rehearsal on TestPyPI: push a test tag that matches the version (here `0.1.0`). The
+   upload gets the version `0.1.0.devN` (N = the run number shown in **Actions**), so the
+   real version stays free and you can rehearse as often as you like; a second rehearsal
+   uses the tag `lib-test-v0.1.0-2`, then `-3`, and so on:
 
    ```bash
    git switch library-package && git pull --ff-only
@@ -61,15 +64,14 @@ library: GitHub could show it as the "Latest" release in place of the original a
    ```bash
    python -m venv /tmp/try && . /tmp/try/bin/activate
    pip install "pandas>=2.2" "numpy>=1.26" "scipy>=1.11" "pydantic>=2.6" "httpx>=0.27" \
-       "openpyxl>=3.1" "streamlit>=1.50" "plotly>=5.20"
+       "openpyxl>=3.1" "defusedxml>=0.7.1" "streamlit>=1.54" "plotly>=5.20"
    pip install --no-deps --index-url https://test.pypi.org/simple/ \
-       "llm-noise-bias-audit==0.1.0"
+       "llm-noise-bias-audit==0.1.0.devN"        # N from the run, see above
    pip check
-   llm-noise-bias-audit-app
+   llm-noise-bias-audit "Is this email spam?" --save report.html
+   llm-noise-bias-audit app
    ```
 
-   A version can be uploaded to TestPyPI only once. To rehearse again, raise the version
-   (e.g. `0.1.0rc2`) and use a matching new tag (`lib-test-v0.1.0rc2`).
 3. Real release: push the tag `lib-vX.Y.Z` (matching the version) for the tested commit.
    The workflow tests, builds and waits for your approval of the `pypi` deployment:
 
