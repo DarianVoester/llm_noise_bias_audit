@@ -88,6 +88,8 @@ gatherUsageStats = false
 [server]
 address = "127.0.0.1"
 enableXsrfProtection = true
+# The only upload is a CSV list of questions (at most 200 x 20,000 characters).
+maxUploadSize = 10
 enableCORS = true
 
 [client]

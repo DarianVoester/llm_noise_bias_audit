@@ -27,6 +27,10 @@ isolation and rate limiting.
 | Spreadsheet users | CSV/Excel formula injection from LLM output | Cells and column headers starting with `= + - @ \t \r` (after leading blanks) are prefixed with `'` on export |
 | Local model servers | unauthenticated Ollama / OpenAI-compatible APIs | Bound to `127.0.0.1`; never forwarded; custom endpoint URLs restricted to loopback / private networks unless explicitly overridden; link-local / metadata addresses always refused, also as IPv4-mapped IPv6, hex / decimal notation or a host name that resolves to them; proxy variables ignored for local servers |
 | App availability | oversized or pathological model replies | Replies over 5 MB are discarded; parsing is linear in the reply length and capped at 200 000 characters |
+| API keys | keys typed into notebooks or scripts and later committed | `set_api_key()` reads the key with hidden input into the running process only; the README advises against keys in code; keys are excluded from object printouts (`repr`) |
+| API keys / cost | a wrong key or model id retried many times | After HTTP 401/403/404 the remaining requests to that model are not sent; cost and request limits are checked before the first request |
+| Library users | a crafted `.xlsx` or `.csv` given to `load_report()` | Files over 50 MB, Excel files that unpack to over 250 MB or hold over 2000 parts are refused before parsing; `defusedxml` is a dependency, so openpyxl parses without XML entity expansion |
+| App availability | large uploads | Streamlit upload limit 10 MB (the only upload is a CSV list of questions) |
 | Supply chain | compromised PyPI packages or GitHub Actions | For development and CI: hash-pinned `requirements.txt` and `requirements-dev.txt`, installed with `--require-hashes`; `pip-audit` + blocklist in CI; GitHub Actions pinned to commit hashes; Dependabot. The published package declares minimum versions only, like other libraries; pin and audit your own environment. **Open:** the Dev Container image is referenced by tag, not by digest |
 | Release process | a stolen upload token, a tampered release | Releases are built and uploaded by GitHub Actions with PyPI Trusted Publishing (OIDC, no stored token) and digital attestations; uploads need manual approval in a protected GitHub environment |
 | Shell | command injection through model names | Strict regex validation of model names; the only subprocess (the app launcher) uses an argument list (`shell=False`) |
@@ -47,7 +51,8 @@ with your permissions, like any other script.
 - Port 8501 (Streamlit) must stay **private** in Codespaces. A public port would let
   anyone with the URL use your API keys.
 - The app has no login. It listens on `127.0.0.1` only (the launcher passes
-  `--server.address 127.0.0.1`, and the app's `.streamlit/config.toml` sets the same). Do not change this to `0.0.0.0` and do not publish the port
+  `--server.address 127.0.0.1`, and the app's `.streamlit/config.toml` sets the same). The launcher prints a warning
+  if `--server.address` is set to anything else. Do not change this to `0.0.0.0` and do not publish the port
   from a container (`docker run -p ...`) on a shared network.
 - Port 11434 (Ollama) is bound to loopback and is never forwarded.
 - Custom endpoint host names are checked when they are configured; the name is resolved
@@ -68,7 +73,10 @@ If you ever installed one of the compromised versions in any environment, **rota
 API keys and cloud credentials** that were present on that machine.
 
 Upgrade policy (intention, not a commitment): dependency bumps via pull requests, not to
-releases younger than 7 days.
+releases younger than 7 days (`.github/dependabot.yml` sets a 7-day cooldown; Dependabot
+reads that file from the default branch). The
+package requires `streamlit>=1.54` for the app, because older versions have published
+vulnerabilities.
 
 ## Reporting a vulnerability
 

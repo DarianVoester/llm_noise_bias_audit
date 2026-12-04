@@ -1,16 +1,20 @@
-"""Utility one-liners: check a model connection, load a saved report.
+"""Utility one-liners: enter an API key safely, check a model, load a saved report.
 
 Example::
 
-    from llm_noise_bias_audit import check_model, load_report
+    from llm_noise_bias_audit import check_model, load_report, set_api_key
 
+    set_api_key("openai")                  # asks for the key; the input stays hidden
     print(check_model("openai/gpt-4o-mini"))
     report = load_report("audit.xlsx")
 """
 
 from __future__ import annotations
 
+import getpass
 import json
+import os
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,18 +22,49 @@ from typing import Any
 import pandas as pd
 
 from llm_noise_bias_audit.analysis import run_analysis
+from llm_noise_bias_audit.config import PROVIDER_KEY_ENV
 from llm_noise_bias_audit.context_engine import VariationConfig, VariationMode
 from llm_noise_bias_audit.llm_runner import RunEstimate, run_sync
 from llm_noise_bias_audit.model_registry import probe
 from llm_noise_bias_audit.model_spec import ModelSource, ModelSpec
-from llm_noise_bias_audit.presets import PRESETS_BY_ID
 from llm_noise_bias_audit.quick import (
     AuditReport,
     AuditSetupError,
     _default_analysis,
+    _did_you_mean,
     _resolve_models,
+    resolve_analysis,
 )
 from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
+
+# --- set_api_key ----------------------------------------------------------------------
+
+def set_api_key(provider: str, key: str | None = None) -> str:
+    """Make an API key available to this Python session, without writing it anywhere.
+
+    Called without ``key``, it asks for the key with hidden input, so the key never
+    appears in your code, your notebook or its saved output. The key is stored in the
+    environment variable the library reads (e.g. ``OPENAI_API_KEY``) of this running
+    process only; it is gone when Python stops. Returns the variable's name.
+    """
+    name = str(provider).strip().lower()
+    if name not in PROVIDER_KEY_ENV:
+        raise AuditSetupError(
+            f"Unknown provider {provider!r}.{_did_you_mean(name, list(PROVIDER_KEY_ENV))} "
+            f"Use one of: {', '.join(PROVIDER_KEY_ENV)}.")
+    env = PROVIDER_KEY_ENV[name]
+    if key is None:
+        key = getpass.getpass(f"{name} API key (input is hidden): ")
+    key = key.strip()
+    if not key:
+        raise AuditSetupError("No key entered; nothing was changed.")
+    if len(key) < 8 or any(ch.isspace() or not ch.isprintable() for ch in key):
+        raise AuditSetupError("That does not look like an API key (too short or contains "
+                              "spaces); nothing was changed.")
+    os.environ[env] = key
+    print(f"{env} is set for this Python session only; it is not saved anywhere.")
+    return env
+
 
 # --- check_model ----------------------------------------------------------------------
 
@@ -99,8 +134,33 @@ def _unescape(value: Any) -> Any:
     return value
 
 
+# Saved reports are small (a few MB). Bigger files, or Excel files that unpack to far
+# more than they hold, are refused before they are parsed ("zip bomb" protection).
+MAX_REPORT_FILE_BYTES = 50 * 1024 * 1024
+MAX_XLSX_UNPACKED_BYTES = 250 * 1024 * 1024
+
+
+def _check_xlsx(path: Path) -> None:
+    try:
+        with zipfile.ZipFile(path) as zf:
+            infos = zf.infolist()
+    except zipfile.BadZipFile:
+        raise AuditSetupError(f"{path.name} is not a valid Excel (.xlsx) file.") from None
+    if len(infos) > 2000 or sum(i.file_size for i in infos) > MAX_XLSX_UNPACKED_BYTES:
+        raise AuditSetupError(f"{path.name} unpacks to far more data than a saved report "
+                              "holds and was not opened.")
+
+
 def _read_results(path: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
+    if path.suffix.lower() not in (".xlsx", ".csv"):
+        raise AuditSetupError("load_report reads .xlsx or .csv files.")
+    if not path.is_file():
+        raise FileNotFoundError(f"File not found: {path}")
+    if path.stat().st_size > MAX_REPORT_FILE_BYTES:
+        raise AuditSetupError(f"{path.name} is larger than 50 MB, far more than a saved "
+                              "report; it was not opened.")
     if path.suffix.lower() == ".xlsx":
+        _check_xlsx(path)
         sheets = pd.read_excel(path, sheet_name=None)
         if "df_results" not in sheets:
             raise AuditSetupError(f"{path.name} has no sheet 'df_results'; was it saved with "
@@ -135,8 +195,12 @@ def load_report(path: str | Path, analysis: str | None = None,
     An ``.xlsx`` file restores the settings of the run as well; a ``.csv`` file holds the
     answers only, so the settings are reconstructed from them. Nothing is sent to any model.
     """
-    p = Path(path)
+    p = Path(path).expanduser()
     df, cfg = _read_results(p)
+    missing = {"model", "parsed_value_num", "parse_success"} - set(df.columns)
+    if missing:
+        raise AuditSetupError(f"{p.name} does not look like saved audit answers (missing "
+                              f"columns: {', '.join(sorted(missing))}).")
     if df.empty:
         raise AuditSetupError(f"{p.name} contains no answers.")
 
@@ -164,9 +228,7 @@ def load_report(path: str | Path, analysis: str | None = None,
     n_cases = int(df["case_id"].nunique()) if "case_id" in df.columns else 1
     chosen = analysis or cfg.get("analysis") or _default_analysis(
         schema.type, variation.mode, n_cases, has_truth, len(models))
-    if chosen not in PRESETS_BY_ID:
-        raise AuditSetupError(f"Unknown analysis {chosen!r}.")
-    preset = PRESETS_BY_ID[chosen]
+    preset = resolve_analysis(str(chosen))
     repetitions = int(cfg.get("n_windows") or
                       df.groupby(["model", "case_id"]).size().max())
     return AuditReport(
@@ -199,4 +261,4 @@ def _mode_from_variants(df: pd.DataFrame) -> VariationMode:
     return VariationMode.OCCASION
 
 
-__all__ = ["ModelCheck", "check_model", "load_report"]
+__all__ = ["ModelCheck", "check_model", "load_report", "set_api_key"]

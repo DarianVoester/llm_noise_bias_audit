@@ -140,6 +140,29 @@ def _messages(model: ModelSpec, window: ContextWindow) -> list[dict[str, str]]:
     return [{"role": "user", "content": f"{window.system_prompt}\n\n{window.user_prompt}"}]
 
 
+FATAL_STATUS = frozenset({401, 403, 404})  # retrying or repeating cannot help
+FATAL_REPEATS = 2
+NOT_SENT_PREFIX = "Not sent, same error as before: "
+
+
+@dataclass
+class _Breaker:
+    """Stops sending to a model that keeps answering 401/403/404 and never succeeded.
+
+    A wrong key or an unknown model fails every call the same way, so after
+    ``FATAL_REPEATS`` such answers (and no success) the remaining calls are not sent.
+    A single sporadic error does not stop anything.
+    """
+
+    failures: int = 0
+    succeeded: bool = False
+    message: str = ""
+
+    @property
+    def tripped(self) -> bool:
+        return not self.succeeded and self.failures >= FATAL_REPEATS
+
+
 def _status_code(exc: BaseException) -> int | None:
     code = getattr(exc, "status_code", None)
     return code if isinstance(code, int) else None
@@ -336,6 +359,7 @@ async def _call_one(
     sem: asyncio.Semaphore,
     completion_fn: CompletionFn,
     unsupported: set[str],
+    breaker: _Breaker | None = None,
 ) -> dict[str, Any]:
     seed = params.base_seed + w.window_id
     row = _base_row(params, model, w, seed, schema)
@@ -358,7 +382,11 @@ async def _call_one(
     kwargs, json_mode = _build_kwargs(model, w, schema, params, seed, api_keys)
     first_raw: str | None = None
     attempt = 0
+    breaker = breaker or _Breaker()
     async with sem:
+        if breaker.tripped:  # wrong key or unknown model: do not repeat the same mistake
+            row["error"] = NOT_SENT_PREFIX + breaker.message
+            return row
         for param in sorted(unsupported):  # already rejected by this model in this run
             if param in kwargs:
                 kwargs = _without_param(kwargs, param)
@@ -367,6 +395,7 @@ async def _call_one(
             t0 = time.perf_counter()
             try:
                 resp = await completion_fn(**kwargs)
+                breaker.succeeded = True
                 row["latency_ms"] = _add(row["latency_ms"], (time.perf_counter() - t0) * 1000)
                 choice = resp.choices[0]
                 raw = choice.message.content or ""
@@ -418,6 +447,9 @@ async def _call_one(
                     await asyncio.sleep(_retry_after(exc) or min(30.0, 2.0**attempt) * jitter)
                     continue
                 row["error"] = mask_secrets(f"{type(exc).__name__}: {exc}", secrets)[:500]
+                if _status_code(exc) in FATAL_STATUS:
+                    breaker.failures += 1
+                    breaker.message = breaker.message or row["error"]
                 if first_raw is not None:  # repair call failed: keep the original reply
                     row["raw_output"] = first_raw
                 return row
@@ -439,7 +471,11 @@ async def run_audit(
             for m in models}
     # Settings a model rejected during this run; later calls leave them out right away.
     unsupported: dict[str, set[str]] = {m.id: set() for m in models}
-    tasks = [_call_one(m, w, schema, params, api_keys, sems[m.id], fn, unsupported[m.id])
+    # A rejected key (401/403) or an unknown model (404) fails every call the same way:
+    # after repeated such answers, the remaining calls to that model are not sent.
+    breakers = {m.id: _Breaker() for m in models}
+    tasks = [_call_one(m, w, schema, params, api_keys, sems[m.id], fn, unsupported[m.id],
+                       breakers[m.id])
              for m in models for w in windows]
     total = len(tasks)
     rows: list[dict[str, Any]] = []
@@ -493,14 +529,23 @@ def call_failed_mask(df: pd.DataFrame) -> pd.Series:
 
 
 def call_failure_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Distinct call errors per model with their count (most frequent first)."""
-    cols = ["model", "error", "n"]
+    """Distinct call errors per model with their count (most frequent first).
+
+    ``not_sent`` counts the calls that were skipped because the same error (wrong key,
+    unknown model) had come back repeatedly; they are included in ``n``.
+    """
+    cols = ["model", "error", "n", "not_sent"]
     if df.empty:
         return pd.DataFrame(columns=cols)
     failed = df[call_failed_mask(df)]
     if failed.empty:
         return pd.DataFrame(columns=cols)
-    out = failed.groupby(["model", "error"]).size().reset_index(name="n")
+    err = failed["error"].astype(str)
+    skipped = err.str.startswith(NOT_SENT_PREFIX)
+    failed = failed.assign(error=err.str.removeprefix(NOT_SENT_PREFIX), not_sent=skipped)
+    out = failed.groupby(["model", "error"]).agg(n=("error", "size"),
+                                                 not_sent=("not_sent", "sum")).reset_index()
+    out["not_sent"] = out["not_sent"].astype(int)
     return out.sort_values(["model", "n"], ascending=[True, False]).reset_index(drop=True)
 
 
@@ -527,7 +572,8 @@ def call_failure_hint(error: str) -> str:
                 "provider's billing settings.")
     if status in (401, 403):
         return ("The API key was rejected. Check that it is complete, still active and allowed "
-                "to use this model. In Python, set it with api_keys=... or the provider's "
+                "to use this model. In Python, set it with set_api_key(...), api_keys=... or "
+                "the provider's "
                 "environment variable; in the app, in the sidebar or as a Codespaces secret.")
     if status == 404:
         return ("The provider does not know this model id: it may have been retired, or your "

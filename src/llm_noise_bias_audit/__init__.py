@@ -73,7 +73,12 @@ from llm_noise_bias_audit.quick import (  # noqa: E402
     detect_answer_format,
 )
 from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType  # noqa: E402
-from llm_noise_bias_audit.tools import ModelCheck, check_model, load_report  # noqa: E402
+from llm_noise_bias_audit.tools import (  # noqa: E402
+    ModelCheck,
+    check_model,
+    load_report,
+    set_api_key,
+)
 
 __all__ = [
     "EXAMPLE_CASES_CSV",
@@ -124,6 +129,7 @@ __all__ = [
     "run_audit",
     "run_audit_sync",
     "run_config_json",
+    "set_api_key",
     "single_case",
     "to_csv_bytes",
     "to_excel_bytes",

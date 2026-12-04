@@ -88,7 +88,8 @@ def _call_failures(df: pd.DataFrame) -> None:
     st.error(f"{n} of {len(df)} model calls failed, so no answer came back for them. The "
              "provider's message is shown below.", icon=ICON_ERROR)
     for row in failures.head(6).itertuples(index=False):
-        st.markdown(f"**{row.model}** · {row.n} call(s)")
+        skipped = f" ({row.not_sent} not sent after repeated errors)" if row.not_sent else ""
+        st.markdown(f"**{row.model}** · {row.n} call(s){skipped}")
         st.code(row.error, language=None)
         hint = call_failure_hint(row.error)
         if hint:

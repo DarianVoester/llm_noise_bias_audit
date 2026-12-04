@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml/badge.svg?branch=library-package)](https://github.com/DarianVoester/llm_noise_bias_audit/actions/workflows/ci.yml?query=branch%3Alibrary-package)
 [![PyPI](https://img.shields.io/pypi/v/llm-noise-bias-audit)](https://pypi.org/project/llm-noise-bias-audit/)
-![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-research%20prototype-orange)
 
@@ -28,7 +28,8 @@ pip install llm-noise-bias-audit            # the library
 pip install "llm-noise-bias-audit[ui]"      # the library plus the web app
 ```
 
-Python 3.11 to 3.13. The library needs pandas, NumPy, SciPy, pydantic, httpx and openpyxl.
+Python 3.11 to 3.14. The library needs pandas, NumPy, SciPy, pydantic, httpx, openpyxl and
+defusedxml.
 The `[ui]` extra adds Streamlit and Plotly.
 
 ## Quick start in Python
@@ -134,18 +135,32 @@ report = load_report("audit.xlsx")
 ### Real models
 
 ```python
-# API keys are read from OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or
-# OPENROUTER_API_KEY, or passed as api_keys={"openai": "sk-..."}.
+from llm_noise_bias_audit import audit, check_model, set_api_key
+
+set_api_key("openai")      # asks for the key with hidden input; it is not saved anywhere
+print(check_model("openai/gpt-4o-mini"))       # does the key work? (a fraction of a cent)
+
 report = audit("How likely is a recession in 2027? Answer in %.",
                models=["openai/gpt-4o-mini", "anthropic/claude-haiku-4-5-20251001"])
 report = audit("...", models="cloud")          # every pre-configured model you have a key for
 report = audit("...", models="ollama")         # every model of a running Ollama
 ```
 
+Keys are read from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or
+`OPENROUTER_API_KEY`. `set_api_key(...)` fills these for the running Python session only.
+Please do not type a key into your code or notebook: it ends up in the saved file, and from
+there easily on GitHub.
+
 Before anything is sent, `audit()` estimates the number of requests and the cost and stops
 if they exceed `max_requests=200` or `max_cost_usd=1.0` (raise them if you accept more).
-OpenAI, Anthropic, Gemini and OpenRouter work with an API key. The provider bills you for
-every request, so set a spending limit there.
+If the provider rejects the key or does not know the model, the remaining requests to that
+model are not sent, and the report says what went wrong and what to do. OpenAI, Anthropic,
+Gemini and OpenRouter work with an API key. The provider bills you for every request, so
+set a spending limit there.
+
+Typos are caught before anything is sent, with a suggestion: `models="gpt-4o-mini"` asks
+*Did you mean 'openai/gpt-4o-mini'?*, and `analysis="noise"`, `"mse"`, `"flip"`,
+`"anchoring"` and `"ranking"` work as short names.
 
 ### Step by step
 
@@ -321,17 +336,20 @@ Release steps: [RELEASING.md](https://github.com/DarianVoester/llm_noise_bias_au
 ## Security
 
 These measures are **best-effort design goals, not guarantees**. The app has no login and
-listens on `127.0.0.1` only. An API key for a custom endpoint must come from a variable of
+listens on `127.0.0.1` only; the start command warns if you change that. An API key for a custom endpoint must come from a variable of
 its own (not `OPENAI_API_KEY` and the like) and is sent to public hosts over `https://`
 only. Custom endpoint addresses that point to cloud metadata services are refused in every
 notation. Only analysis code that ships with the package is run; the app does not execute
 code typed in by users.
 
-The development dependencies are hash-pinned and checked with `pip-audit` in CI, and the
-GitHub Actions are pinned to commits. Releases are published from GitHub Actions with PyPI
+The dependencies are hash-pinned and checked with `pip-audit` in CI and before every
+release, and the GitHub Actions are pinned to commits. Every release is installed from the built file and tried once before
+it is uploaded. Releases are published from GitHub Actions with PyPI
 Trusted Publishing, so no upload token is stored anywhere. LLM calls use a small in-house
 `httpx` client instead of a large SDK. Exports are designed to escape spreadsheet formulas
-(cells and column headers) and to leave out keys. Details: [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/SECURITY.md).
+(cells and column headers) and to leave out keys. API keys are kept out of reports, error
+messages and object printouts. `load_report()` refuses files that are far bigger than a
+saved report or unpack to far more data, and reads Excel files with `defusedxml`. Details: [SECURITY.md](https://github.com/DarianVoester/llm_noise_bias_audit/blob/library-package/SECURITY.md).
 
 ## AI-Assisted Development
 

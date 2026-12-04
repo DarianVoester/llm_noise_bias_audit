@@ -14,6 +14,8 @@ control.
 
 from __future__ import annotations
 
+import difflib
+import math
 import re
 import textwrap
 from collections.abc import Sequence
@@ -67,6 +69,77 @@ class AuditSetupError(ValueError):
     """The requested audit cannot run as asked; the message says what to change."""
 
 
+def _did_you_mean(word: str, choices: Sequence[str]) -> str:
+    close = difflib.get_close_matches(word, list(choices), n=1, cutoff=0.6)
+    return f" Did you mean {close[0]!r}?" if close else ""
+
+
+def _whole_number(value: Any, name: str, minimum: int = 1) -> int:
+    """``value`` as int (also from "10" or 10.0), or a readable AuditSetupError."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise AuditSetupError(f"{name} must be a whole number, e.g. {name}=10 "
+                              f"(got {value!r}).") from None
+    if not number.is_integer():
+        raise AuditSetupError(f"{name} must be a whole number (got {value!r}).")
+    if number < minimum:
+        raise AuditSetupError(f"{name} must be at least {minimum} (got {value!r}).")
+    return int(number)
+
+
+def _number(value: Any, name: str) -> float | None:
+    """``value`` as float (also from "12.5"), None stays None."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise AuditSetupError(f"{name} must be a number (got {value!r}).")
+    try:
+        number = float(str(value).replace(",", ".")) if isinstance(value, str) else float(value)
+    except (TypeError, ValueError):
+        raise AuditSetupError(f"{name} must be a number, e.g. {name}=42 (got {value!r}).") \
+            from None
+    if not math.isfinite(number):
+        raise AuditSetupError(f"{name} must be a finite number (got {value!r}).")
+    return number
+
+
+def _text_list(value: str | Sequence[str] | None, name: str) -> list[str] | None:
+    """A list of texts; a single string is split at commas ("red, green, blue")."""
+    if value is None:
+        return None
+    items = value.split(",") if isinstance(value, str) else list(value)
+    out = [str(v).strip() for v in items if str(v).strip()]
+    if len({o.lower() for o in out}) != len(out):
+        raise AuditSetupError(f"{name} contains the same entry twice: {out}.")
+    return out
+
+
+# --- analysis names -----------------------------------------------------------------
+
+_ANALYSIS_ALIASES = {
+    "mse": "mse_decomposition", "bias": "mse_decomposition", "error": "mse_decomposition",
+    "noise": "mpd_rms_noise", "mpd": "mpd_rms_noise", "rms": "mpd_rms_noise",
+    "judges": "noise_audit", "flip": "categorical_stability", "flips": "categorical_stability",
+    "categorical": "categorical_stability", "stability": "categorical_stability",
+    "anchoring": "anchoring_framing_effect", "framing": "anchoring_framing_effect",
+    "effect": "anchoring_framing_effect", "ranking": "ranking_stability",
+    "rank": "ranking_stability", "order": "ranking_stability",
+}
+
+
+def resolve_analysis(name: str) -> Preset:
+    """The analysis for a preset id or a short name such as "noise", "mse" or "flip"."""
+    key = str(name).strip().lower().replace("-", "_").replace(" ", "_")
+    key = _ANALYSIS_ALIASES.get(key, key)
+    if key not in PRESETS_BY_ID:
+        raise AuditSetupError(
+            f"Unknown analysis {name!r}.{_did_you_mean(key, list(PRESETS_BY_ID))} "
+            f"Available: {', '.join(PRESETS_BY_ID)} (short names: noise, mse, flip, "
+            "anchoring, ranking).")
+    return PRESETS_BY_ID[key]
+
+
 # --- answer format ------------------------------------------------------------------
 
 _FORMAT_ALIASES: dict[str, SchemaType] = {
@@ -103,7 +176,8 @@ def detect_answer_format(question: str, options: Sequence[str] | None = None,
         kind = SchemaType.RANKING if _RANK_RE.search(text) else SchemaType.ENUM
         return SchemaConfig(type=kind, options=list(options))
     if scale is not None:
-        return SchemaConfig(type=SchemaType.LIKERT, likert_min=scale[0], likert_max=scale[1])
+        return SchemaConfig(type=SchemaType.LIKERT, likert_min=int(scale[0]),
+                            likert_max=int(scale[1]))
     m = _SCALE_RE.search(text)
     if m and int(m.group(1)) < int(m.group(2)):
         return SchemaConfig(type=SchemaType.LIKERT, likert_min=int(m.group(1)),
@@ -121,29 +195,63 @@ def _answer_format(answer: str | SchemaType | SchemaConfig | None, question: str
     """(format, was_detected_automatically)."""
     if isinstance(answer, SchemaConfig):
         return answer, False
-    if answer is None:
-        return detect_answer_format(question, options, scale), True
-    key = answer.value if isinstance(answer, SchemaType) else str(answer).strip().lower()
-    kind = _FORMAT_ALIASES.get(key) or (SchemaType(key) if key in SchemaType._value2member_map_
-                                        else None)
-    if kind is None:
-        raise AuditSetupError(
-            f"Unknown answer format {answer!r}. Use one of: yes/no, percentage, number, "
-            "scale, choice, ranking, confidence.")
-    lo, hi = scale or (1, 5)
+    if scale is not None:
+        if isinstance(scale, (str, bytes)) or len(scale) != 2:
+            raise AuditSetupError(f"scale must be two numbers, e.g. scale=(1, 5) "
+                                  f"(got {scale!r}).")
+        scale = (_whole_number(scale[0], "scale", minimum=-1000),
+                 _whole_number(scale[1], "scale", minimum=-1000))
     try:
+        if answer is None:
+            return detect_answer_format(question, options, scale), True
+        key = answer.value if isinstance(answer, SchemaType) else str(answer).strip().lower()
+        kind = _FORMAT_ALIASES.get(key) or (
+            SchemaType(key) if key in SchemaType._value2member_map_ else None)
+        if kind is None:
+            raise AuditSetupError(
+                f"Unknown answer format {answer!r}.{_did_you_mean(key, list(_FORMAT_ALIASES))}"
+                " Use one of: yes/no, percentage, number, scale, choice, ranking, confidence.")
+        lo, hi = scale or (1, 5)
         return SchemaConfig(type=kind, options=list(options or []), likert_min=lo,
                             likert_max=hi), False
-    except ValueError as exc:
-        raise AuditSetupError(f"Answer format {kind.value}: {exc}") from exc
+    except AuditSetupError:
+        raise
+    except ValueError as exc:  # pydantic: keep only the human-readable part
+        raise AuditSetupError(f"Answer format: {_first_reason(exc)}") from None
+
+
+def _first_reason(exc: Exception) -> str:
+    errors = getattr(exc, "errors", None)
+    if callable(errors):
+        try:
+            msg = str(errors()[0].get("msg", exc))
+            return msg.removeprefix("Value error, ")
+        except (IndexError, TypeError, AttributeError):
+            pass
+    return str(exc).splitlines()[0]
 
 
 # --- questions ----------------------------------------------------------------------
 
+_MAX_CASE_FILE_BYTES = 10 * 1024 * 1024
+
+
 def _cases(question: str | Sequence[str] | Path, truth: float | None) -> list[Case]:
-    if isinstance(question, Path) or (isinstance(question, str) and question.endswith(".csv")
-                                      and Path(question).is_file()):
-        return cases_from_csv(Path(question).read_bytes())
+    looks_like_file = isinstance(question, Path) or (
+        isinstance(question, str) and question.strip().lower().endswith(".csv")
+        and "\n" not in question)
+    if looks_like_file:
+        path = Path(str(question).strip()).expanduser()
+        if not path.is_file():
+            raise AuditSetupError(f"File not found: {path}. Check the path, or pass the "
+                                  "question itself as text.")
+        if path.stat().st_size > _MAX_CASE_FILE_BYTES:
+            raise AuditSetupError(f"{path.name} is larger than 10 MB; that is far more than "
+                                  "a question list needs.")
+        try:
+            return cases_from_csv(path.read_bytes())
+        except ValueError as exc:
+            raise AuditSetupError(f"{path.name}: {exc}") from None
     if isinstance(question, str):
         questions = [question]
     else:
@@ -161,6 +269,8 @@ def _resolve_models(models: str | ModelSpec | Sequence[str | ModelSpec],
     items = [models] if isinstance(models, (str, ModelSpec)) else list(models)
     out: list[ModelSpec] = []
     for item in items:
+        if isinstance(item, str):
+            item = item.strip()
         if isinstance(item, ModelSpec):
             out.append(item)
         elif item in ("practice", "mock"):
@@ -195,13 +305,39 @@ def _resolve_models(models: str | ModelSpec | Sequence[str | ModelSpec],
                 out += preset or [custom_cloud_spec(item)]
             except ValueError as exc:
                 raise AuditSetupError(
-                    f"Unknown model {item!r}. Use 'practice', 'cloud', 'ollama', "
+                    f"Unknown model {item!r}.{_model_suggestion(item)} Use 'practice', "
+                    "'cloud', 'ollama', "
                     "'ollama/<name>', 'custom/<id>' or 'provider/model' such as "
-                    f"'openai/gpt-4o-mini'. ({exc})") from exc
+                    f"'openai/gpt-4o-mini'. ({exc})") from None
     unique = list({m.id: m for m in out}.values())
     if not unique:
         raise AuditSetupError("No model selected.")
     return unique
+
+
+def _model_suggestion(item: str) -> str:
+    """" Did you mean 'openai/gpt-4o-mini'?" for a typo or a name without provider."""
+    known = [m.route_id for m in CLOUD_MODELS]
+    by_name = {r.split("/", 1)[1]: r for r in known}
+    if item in by_name:
+        return f" Did you mean {by_name[item]!r}?"
+    close = difflib.get_close_matches(item, known + list(by_name), n=1, cutoff=0.75)
+    if not close:
+        part = [r for r in known if item.lower() in r.lower()][:3]
+        if len(part) == 1:
+            return f" Did you mean {part[0]!r}?"
+        return f" Did you mean one of {', '.join(map(repr, part))}?" if part else ""
+    return f" Did you mean {by_name.get(close[0], close[0])!r}?"
+
+
+def unknown_model_warning(spec: ModelSpec) -> str:
+    """A warning for a cloud model id that is not in the built-in list (often a typo)."""
+    known = {m.route_id for m in CLOUD_MODELS}
+    if spec.source != ModelSource.CLOUD or spec.id in known:
+        return ""
+    return (f"{spec.id} is not in the built-in model list, so its price is unknown and the "
+            f"name is not checked.{_model_suggestion(spec.id)} If it is a typo, the provider "
+            "will answer 'model not found' (HTTP 404).")
 
 
 def _ollama_models(item: str) -> list[ModelSpec]:
@@ -284,9 +420,16 @@ def failure_lines(df: pd.DataFrame) -> list[str]:
         hint = call_failure_hint(str(row.error))
         if hint:
             lines.append(_wrap(f"What to do: {hint}", "      "))
+        if row.not_sent:
+            lines.append(_wrap(f"{row.not_sent} of these were not sent, because the same error "
+                               "had come back repeatedly; they could only fail the same way.",
+                               "      "))
     hidden = len(failures) - _MAX_FAILURES_SHOWN
     if hidden > 0:
         lines.append(f"  ... and {hidden} more (see the column 'error' in report.results)")
+    real = [m for m in failures["model"] if not str(m).startswith("mock/")]
+    if real:
+        lines.append(f"  Test the connection with: check_model({real[0]!r})")
     return lines
 
 
@@ -409,7 +552,7 @@ class AuditReport:
 
     def reanalyse(self, analysis: str) -> AuditReport:
         """Apply another analysis to the same answers (free, no new requests)."""
-        preset = PRESETS_BY_ID[analysis]
+        preset = resolve_analysis(analysis)
         new = AuditReport(**{**self.__dict__, "preset": preset})
         new.analysis = run_analysis(preset, self.results, self.ground_truth)
         return new
@@ -436,7 +579,7 @@ def audit(
     max_cost_usd: float = CONFIRM_ABOVE_COST_USD,
     max_requests: int = CONFIRM_ABOVE_CALLS,
     seed: int = DEFAULT_DESIGN_SEED,
-    progress: bool = False,
+    progress: bool | None = None,
 ) -> AuditReport:
     """Ask the same question many times in separate conversations and analyse the answers.
 
@@ -452,15 +595,18 @@ def audit(
         answer: The answer format. Left out, it is guessed from the question. One of
             ``"yes/no"``, ``"percentage"``, ``"number"``, ``"scale"``, ``"choice"``,
             ``"ranking"``, ``"confidence"``.
-        options: The categories for ``"choice"`` or the items for ``"ranking"``.
+        options: The categories for ``"choice"`` or the items for ``"ranking"``, as a
+            list or as one comma-separated text (``"red, green, blue"``).
         scale: ``(lowest, highest)`` for ``"scale"``, e.g. ``(1, 5)``.
         truth: The correct answer, if known. Enables the bias/noise split.
-        analysis: A preset id (see ``PRESETS_BY_ID``). Left out, the best fit is chosen.
+        analysis: A preset id (see ``PRESETS_BY_ID``) or a short name: ``"noise"``,
+            ``"mse"``, ``"flip"``, ``"anchoring"``, ``"ranking"``. Left out, the best fit
+            is chosen.
         anchor: A sentence with an irrelevant number, added to half of the conversations.
         framing: Two wordings of the same fact, ``("90 % survive.", "10 % die.")``.
         personas: ``True`` for the built-in roles, or your own list of roles.
         facts: Pieces of information shown in a different order in each conversation.
-        temperature: Randomness of the answers (0.7 is a good default).
+        temperature: Randomness of the answers, from 0 to 2 (0.7 is a good default).
         api_keys: Keys by provider, e.g. ``{"openai": "sk-..."}``. Left out, they are
             read from ``OPENAI_API_KEY``, ``ANTHROPIC_API_KEY``, ``GEMINI_API_KEY`` and
             ``OPENROUTER_API_KEY``.
@@ -468,7 +614,8 @@ def audit(
         max_requests: Refuse to start if more requests would be sent to real models
             (default 200; practice models are not limited).
         seed: Makes the design (who gets the anchor, the order of facts) repeatable.
-        progress: Print how many answers have arrived.
+        progress: Print how many answers have arrived. Left out, progress is shown for
+            real models (which take a while) and not for practice models.
 
     Returns:
         An :class:`AuditReport`; ``print(report)`` shows the result in plain words.
@@ -515,7 +662,7 @@ class _Plan:
     temperature: float
     seed: int
     truth: float | None
-    api_keys: dict[str, str]
+    api_keys: dict[str, str] = field(repr=False)  # never shown in logs or tracebacks
 
     def limit_problem(self, max_cost_usd: float, max_requests: int) -> str | None:
         est = self.estimate
@@ -541,25 +688,31 @@ def _plan(question: str | Sequence[str] | Path, *,
           seed: int = DEFAULT_DESIGN_SEED) -> _Plan:
     """Everything up to (not including) sending requests; raises AuditSetupError."""
     api_keys = dict(api_keys or {})
+    repetitions = _whole_number(repetitions, "repetitions")
+    seed = _whole_number(seed, "seed", minimum=0)
+    truth = _number(truth, "truth")
+    temperature = _number(temperature, "temperature")  # type: ignore[assignment]
+    if temperature is None or not 0 <= temperature <= 2:
+        raise AuditSetupError(f"temperature must be between 0 and 2 (got {temperature!r}).")
+    if framing is not None and (isinstance(framing, str) or len(framing) != 2):
+        raise AuditSetupError("framing needs two wordings: framing=(\"90 % survive.\", "
+                              "\"10 % die.\").")
+    options = _text_list(options, "options")
     cases = _cases(question, truth)
     schema, detected = _answer_format(answer, cases[0].prompt, options, scale)
     variation = _variation(anchor, framing, personas, facts)
     model_specs = _resolve_models(models, api_keys)
-    if repetitions < 1:
-        raise AuditSetupError("repetitions must be at least 1.")
     has_truth = truth is not None or any(c.ground_truth is not None for c in cases)
 
     if analysis is None:
         analysis = _default_analysis(schema.type, variation.mode, len(cases), has_truth,
                                      len(model_specs))
-    if analysis not in PRESETS_BY_ID:
-        raise AuditSetupError(f"Unknown analysis {analysis!r}. Available: "
-                              f"{', '.join(PRESETS_BY_ID)}.")
-    preset = PRESETS_BY_ID[analysis]
+    preset = resolve_analysis(analysis)
 
     tips = check_setup(schema=schema.type, mode=variation.mode, preset_id=preset.id,
                        n_windows=repetitions, temperature=temperature,
-                       n_models=len(model_specs), n_cases=len(cases), has_truth=has_truth)
+                       n_models=len(model_specs), n_cases=len(cases), has_truth=has_truth,
+                       app=False)
     errors = [t.message for t in tips if t.level == "error"]
     if errors:
         raise AuditSetupError("These settings do not fit together:\n- " + "\n- ".join(errors))
@@ -567,17 +720,31 @@ def _plan(question: str | Sequence[str] | Path, *,
     windows = build_windows(cases, variation, schema, n=repetitions, design_seed=seed)
     params = RunParams(temperature=temperature)
     est = estimate_run(windows, model_specs, params)
+    unlisted = [Tip("warning", w) for w in map(unknown_model_warning, model_specs) if w]
+    tips += unlisted
+    paid_unknown = [m for m in est.unknown_cost_models
+                    if any(s.id == m and not s.is_local and not unknown_model_warning(s)
+                           for s in model_specs)]
+    if unlisted:
+        tips.append(Tip("warning", "max_cost_usd cannot protect you for models with an unknown "
+                        "price; only max_requests does. Set a spending limit with the provider."))
+    if paid_unknown:
+        tips.append(Tip("warning", "The price of " + ", ".join(paid_unknown) + " is unknown, "
+                        "so max_cost_usd cannot protect you here; only max_requests does. "
+                        "Set a spending limit with the provider."))
     return _Plan(cases=cases, schema=schema, detected=detected, variation=variation,
                  models=model_specs, preset=preset, tips=tips, windows=windows, params=params,
                  estimate=est, repetitions=repetitions, temperature=temperature, seed=seed,
                  truth=truth, api_keys=api_keys)
 
 
-def _execute(plan: _Plan, progress: bool = False) -> AuditReport:
+def _execute(plan: _Plan, progress: bool | None = None) -> AuditReport:
+    if progress is None:
+        progress = any(m.source != ModelSource.MOCK for m in plan.models)
 
-    def _progress(done: int, total: int) -> None:
-        if done == total or done % max(1, total // 10) == 0:
-            print(f"{done} of {total} answers received")
+    def _progress(done: int, total: int) -> None:  # one line that updates itself
+        print(f"\r{done} of {total} answers received", end="\n" if done == total else "",
+              flush=True)
 
     pl = plan
     df = run_audit_sync(pl.windows, pl.models, pl.schema, pl.params, api_keys=pl.api_keys,

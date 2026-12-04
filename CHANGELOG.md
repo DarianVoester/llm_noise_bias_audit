@@ -32,6 +32,20 @@ below compare the library with that app.
 - Public API in `llm_noise_bias_audit` (see the README quick start), including
   `run_analysis()` and `AnalysisResult` for the six built-in analyses.
 - `run_audit_sync()` also works inside Jupyter notebooks (a running event loop).
+- `set_api_key()` asks for an API key with hidden input and keeps it in the running
+  process only, so keys stay out of code and notebooks.
+- Friendlier mistakes: typos in model, analysis, answer-format and provider names get a
+  "Did you mean ...?" suggestion; `repetitions="10"`, `truth="12,5"` and
+  `options="a, b, c"` are understood; impossible values (temperature 5, repetitions 2.5,
+  a missing CSV file) are explained before anything is sent. Short analysis names:
+  `"noise"`, `"mse"`, `"flip"`, `"anchoring"`, `"ranking"`.
+- The report explains failed requests (first error, what to do, `check_model(...)`).
+  After a rejected key (HTTP 401/403) or an unknown model (HTTP 404), the remaining
+  requests to that model are not sent.
+- Progress is shown automatically for real models.
+- A warning for cloud model ids that are not in the built-in list (often a typo; their
+  price is unknown, so only `max_requests` limits them).
+- `py.typed`: editors and type checkers see the type hints. Python 3.14 is supported.
 - Command `llm-noise-bias-audit-app` starts the web app on `127.0.0.1`.
 - Command `llm-noise-bias-audit-check` tests a model server (formerly
   `python -m scripts.check_endpoint`).
@@ -39,6 +53,15 @@ below compare the library with that app.
 - Python 3.13 in CI.
 
 ### Changed
+
+- Security: `defusedxml` is a dependency, so `load_report()` reads Excel files without XML
+  entity expansion; `load_report()` refuses oversized files and "zip bombs"; Streamlit needs
+  at least 1.54 (older versions have known vulnerabilities); uploads in the app are limited
+  to 10 MB; the app's start command warns when `--server.address` makes it reachable from
+  other computers; API keys are hidden from object printouts.
+- CI and release: Python 3.14 in the test matrix, `pip-audit` also for the development
+  tools and before every release, a smoke test of the built wheel, time limits for every
+  job, and a seven-day cooldown in the Dependabot configuration.
 
 - Code moved to `src/llm_noise_bias_audit/` (library) and
   `src/llm_noise_bias_audit/ui/` (app). Imports change from `src.…` / `ui.…` to

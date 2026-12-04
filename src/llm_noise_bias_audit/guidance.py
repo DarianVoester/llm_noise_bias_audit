@@ -145,13 +145,18 @@ class Tip:
 
 def check_setup(*, schema: SchemaType | None, mode: VariationMode | None, preset_id: str,
                 n_windows: int, temperature: float, n_models: int, n_cases: int,
-                has_truth: bool) -> list[Tip]:
+                has_truth: bool, app: bool = True) -> list[Tip]:
     """Check whether the chosen settings fit together; return friendly tips.
 
     'error' = the analysis will not produce a result; 'warning' = it runs but the result
-    is weak or misleading; 'info' = optional improvement.
+    is weak or misleading; 'info' = optional improvement. ``app=False`` words the advice
+    for library users (arguments of ``audit()`` instead of tabs and sliders).
     """
     tips: list[Tip] = []
+
+    def say(app_text: str, library_text: str) -> str:
+        return app_text if app else library_text
+
     preset = PRESETS_BY_ID.get(preset_id)
     if preset is None or schema is None or mode is None:
         return tips
@@ -159,38 +164,50 @@ def check_setup(*, schema: SchemaType | None, mode: VariationMode | None, preset
     compat = preset.compatibility(schema)
     if compat == "incompatible":
         tips.append(Tip("error", f"The analysis '{preset.name}' does not work with the answer "
-                                 "format you chose. Pick a different analysis in tab 2."))
+                                 "format you chose. " + say(
+                                     "Pick a different analysis in tab 2.",
+                                     "Leave out analysis=... to get a fitting one.")))
     elif compat == "caveat":
         tips.append(Tip("warning", f"'{preset.name}' only works approximately with this answer "
                                    "format."))
 
     if preset.requires_ground_truth and not has_truth:
-        tips.append(Tip("error", "This analysis needs the correct answer. In tab 1, tick 'I know "
-                                 "the correct answer', or upload a file of questions that has a "
-                                 "ground_truth column."))
+        tips.append(Tip("error", "This analysis needs the correct answer. " + say(
+            "In tab 1, tick 'I know the correct answer', or upload a file of questions that "
+            "has a ground_truth column.",
+            "Pass it as truth=..., or use a CSV file of questions with a ground_truth "
+            "column.")))
     if preset.requires_cases > n_cases:
         tips.append(Tip("error", f"This analysis needs at least {preset.requires_cases} different "
-                                 "questions. In tab 1, choose 'Several questions (CSV file)' - "
-                                 "the built-in example file has 3."))
+                                 "questions. " + say(
+                                     "In tab 1, choose 'Several questions (CSV file)' - the "
+                                     "built-in example file has 3.",
+                                     "Pass a list of questions or a CSV file.")))
     if preset_id == "noise_audit" and n_models < 2 and mode != VariationMode.PERSONA:
-        tips.append(Tip("error", "A noise audit compares several judges. Select at least 2 "
-                                 "models in the sidebar on the left (or let one model play "
-                                 "several roles in tab 1)."))
+        tips.append(Tip("error", "A noise audit compares several judges. " + say(
+            "Select at least 2 models in the sidebar on the left (or let one model play "
+            "several roles in tab 1).",
+            "Use at least 2 models, or let one model play several roles with "
+            "personas=True.")))
     if preset_id == "anchoring_framing_effect" and mode not in GROUP_MODES:
-        tips.append(Tip("error", "This analysis compares two groups of answers. In tab 1, under "
-                                 "'What should change between the repetitions?', choose the "
-                                 "irrelevant number (anchoring) or the wording (framing)."))
+        tips.append(Tip("error", "This analysis compares two groups of answers. " + say(
+            "In tab 1, under 'What should change between the repetitions?', choose the "
+            "irrelevant number (anchoring) or the wording (framing).",
+            "Use anchoring_test(...) or framing_test(...), or pass anchor=... or "
+            "framing=(...).")))
     if mode in GROUP_MODES and preset_id != "anchoring_framing_effect":
         tips.append(Tip("warning", "Anchoring and framing create two groups on purpose. Other "
                                    "analyses would count that intended difference as noise. "
-                                   "Use 'Did an irrelevant detail shift the answers?'."))
+                                   + say("Use 'Did an irrelevant detail shift the answers?'.",
+                                         "Leave out analysis=... to get the fitting one.")))
     if mode == VariationMode.ORDER and schema != SchemaType.RANKING:
         tips.append(Tip("info", "Changing the order of the facts works with any answer "
                                 "format, but it tells you most with the 'Ranking' format."))
 
     if n_windows < preset.min_n:
         tips.append(Tip("error", f"This analysis needs at least {preset.min_n} repetitions per "
-                                 "model (slider in the sidebar on the left)."))
+                                 + say("model (slider in the sidebar on the left).",
+                                       "model (repetitions=...).")))
     if mode in GROUP_MODES and n_windows < 20:
         tips.append(Tip("warning", f"{n_windows} repetitions give only about {n_windows // 2} "
                                    "answers per group. Use 20 or more to detect real effects."))
@@ -207,9 +224,11 @@ def check_setup(*, schema: SchemaType | None, mode: VariationMode | None, preset
                                 "may break the answer format. 0.7 is a good default."))
 
     if n_models == 0:
-        tips.append(Tip("error", "Select at least one model in the sidebar on the left."))
+        tips.append(Tip("error", say("Select at least one model in the sidebar on the left.",
+                                     "Name at least one model with models=...")))
     elif n_models == 1 and preset_id in ("mpd_rms_noise", "mse_decomposition"):
-        tips.append(Tip("info", "Tip: select 2 or 3 models to compare them side by side."))
+        tips.append(Tip("info", say("Tip: select 2 or 3 models to compare them side by side.",
+                                    "Tip: name 2 or 3 models to compare them side by side.")))
 
     if not tips:
         tips.append(Tip("ok", "These settings fit together well."))
