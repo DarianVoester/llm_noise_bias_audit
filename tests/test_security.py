@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.security import (
+from llm_noise_bias_audit.security import (
     MASK,
     UrlPolicyError,
     check_endpoint_url,
@@ -95,7 +95,7 @@ def test_disguised_addresses_rejected(url, allow_public):
 def test_public_host_resolving_to_metadata_rejected(monkeypatch):
     import socket
 
-    from src import security
+    from llm_noise_bias_audit import security
 
     security._resolve.cache_clear()
     monkeypatch.setattr(socket, "getaddrinfo",
@@ -110,7 +110,7 @@ def test_public_host_resolving_to_metadata_rejected(monkeypatch):
 
 
 def test_mapped_loopback_counts_as_private():
-    from src.security import is_private_host
+    from llm_noise_bias_audit.security import is_private_host
 
     assert is_private_host("::ffff:127.0.0.1")
     assert not is_private_host("::ffff:169.254.169.254")

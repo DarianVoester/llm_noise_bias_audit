@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.providers import reset_unsupported_cache
+from llm_noise_bias_audit.providers import reset_unsupported_cache
 
 
 @pytest.fixture(autouse=True)

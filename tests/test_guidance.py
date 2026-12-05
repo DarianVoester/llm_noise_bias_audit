@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from src.cases import EXAMPLE_CASES_CSV, cases_from_csv
-from src.context_engine import VariationMode
-from src.guidance import (
+from llm_noise_bias_audit.cases import EXAMPLE_CASES_CSV, cases_from_csv
+from llm_noise_bias_audit.context_engine import VariationMode
+from llm_noise_bias_audit.guidance import (
     CHART_TIPS,
     METRIC_GLOSSARY,
     MODE_PRESET_FIT,
@@ -17,8 +17,8 @@ from src.guidance import (
     setup_ok,
     suggest_preset,
 )
-from src.presets import PRESETS, PRESETS_BY_ID
-from src.schemas import SchemaType
+from llm_noise_bias_audit.presets import PRESETS, PRESETS_BY_ID
+from llm_noise_bias_audit.schemas import SchemaType
 
 N_EXAMPLE_CASES = len(cases_from_csv(EXAMPLE_CASES_CSV))
 
@@ -127,7 +127,7 @@ def test_every_metric_and_column_in_preset_code_is_explained(preset):
 
 
 def test_every_analysis_has_an_everyday_question():
-    from src.guidance import PRESET_QUESTIONS
+    from llm_noise_bias_audit.guidance import PRESET_QUESTIONS
 
     assert set(PRESET_QUESTIONS) == set(PRESETS_BY_ID)
     assert all(q.endswith("?") for q in PRESET_QUESTIONS.values())

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, library-package]
   pull_request:
 
 permissions:
@@ -11,9 +11,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       # Actions are pinned to a commit: a version tag can be moved to other code later.
       # Dependabot (.github/dependabot.yml) updates the hash and the version comment.
@@ -32,9 +33,12 @@ jobs:
         run: |
           pip install --require-hashes -r requirements.txt
           pip install --require-hashes -r requirements-dev.txt
+          pip install --no-deps -e .
       - name: Lint
         run: ruff check .
       - name: Test
         run: pytest
       - name: Audit dependencies
-        run: pip-audit -r requirements.txt --disable-pip --require-hashes
+        run: |
+          pip-audit -r requirements.txt --disable-pip --require-hashes
+          pip-audit -r requirements-dev.txt --disable-pip --require-hashes

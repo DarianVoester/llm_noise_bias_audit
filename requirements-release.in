@@ -1,0 +1,5 @@
+# Tools for building a release (used by .github/workflows/release.yml).
+# Regenerate the lock file with:
+#   uv pip compile requirements-release.in --universal --python-version 3.11 --generate-hashes \
+#     --exclude-newer <date 7 days ago> -o requirements-release.txt
+build
