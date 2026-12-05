@@ -1,5 +1,7 @@
 """All 6 statistical presets: metadata, readable code, correct maths."""
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -87,7 +89,9 @@ def test_noise_audit_recovers_level_noise():
     r = run_analysis(PRESETS_BY_ID["noise_audit"], pd.concat(parts))
     assert r.ok, r.error
     m = r.summary_metrics
-    assert m["level_noise_sd"] == pytest.approx(10.0, abs=1e-6)
+    # The two judges are a sample of possible judges: offsets -10 and +10 estimate the
+    # variance of judge levels with the sample variance (ddof=1), 200, so the SD is √200.
+    assert m["level_noise_sd"] == pytest.approx(math.sqrt(200), abs=1e-3)
     assert m["occasion_noise_sd"] == pytest.approx(0.0, abs=1e-6)
     assert m["stable_pattern_noise_sd"] == pytest.approx(0.0, abs=1e-6)
 

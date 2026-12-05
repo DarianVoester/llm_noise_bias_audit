@@ -216,6 +216,10 @@ models. The result names the largest of three components:
 | Stable pattern noise | Models react differently to particular questions | Hard to fix. Compare the questions |
 | Occasion noise | The same model gives different answers to the same question | Lower the temperature or average several answers |
 
+The three parts are estimates for models and questions like yours, not just a description
+of this one run. With only two or three models, level noise in particular is very
+uncertain, and the result says so.
+
 **Categorical stability** answers whether the model changes its mind. Mode agreement is the
 share of repetitions that gave the most common answer, so close to 100 % is good. The flip
 rate is the opposite. With two options, 50 % means the model might as well toss a coin. A

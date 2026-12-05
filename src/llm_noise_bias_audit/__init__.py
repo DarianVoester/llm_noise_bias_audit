@@ -14,7 +14,7 @@ The optional web app is installed with ``pip install "llm-noise-bias-audit[ui]"`
 started with the command ``llm-noise-bias-audit-app``.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from llm_noise_bias_audit.analysis import AnalysisResult, run_analysis  # noqa: E402
 from llm_noise_bias_audit.cases import (  # noqa: E402

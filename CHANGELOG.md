@@ -5,6 +5,29 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
 breaking changes.
 
+## [0.1.1] - unreleased
+
+### Added
+
+- Noise audit warnings: when level noise rests on fewer than 5 judges and is therefore very
+  uncertain, when a part is estimated below zero and shown as 0, and when every question
+  has only one answer per model, so that occasion noise cannot be measured.
+
+### Fixed
+
+- Noise audit: level noise and stable pattern noise came out too small. Level noise used
+  the population variance of the judge means (`ddof=0`) and kept their sampling noise;
+  pattern noise divided the interaction by J·C instead of (J−1)(C−1) and then subtracted
+  too much occasion noise. With 3 models, 15 questions and 10 repetitions, 0.1.0 reported
+  about 30 % too little level variance and about 50 % too little pattern variance, and
+  with noisy models pattern noise often came out as 0. The noise audit now uses unbiased
+  method-of-moments estimates of the two-way random-effects model. They stay unbiased when
+  questions have different numbers of valid answers and when models differ in their
+  occasion noise. The same data therefore gives larger level and pattern noise and a
+  smaller share of occasion noise than in 0.1.0.
+- Noise audit: questions that are left out because a model gave no valid answer no longer
+  count towards occasion noise.
+
 ## [0.1.0] - 2026-12-05
 
 First release as an installable Python package on PyPI. The library is developed on the
