@@ -1,6 +1,7 @@
 """Noise audit: the variance components are unbiased estimates (checked against known truth)."""
 
 import math
+import types
 
 import numpy as np
 import pandas as pd
@@ -13,23 +14,37 @@ CODE = PRESETS_BY_ID["noise_audit"].code
 
 
 def preset_function(name):
-    """A function from the preset's code, run like in the sandbox (np, pd, math injected)."""
-    namespace = {"np": np, "pd": pd, "math": math}
+    """A function from the preset's code, run like in the sandbox (np, pd, math injected).
+
+    px is a stand-in that draws no charts: the tests check numbers, and charts are slow.
+    """
+    no_charts = types.SimpleNamespace(pie=lambda *a, **k: None, imshow=lambda *a, **k: None)
+    namespace = {"np": np, "pd": pd, "math": math, "px": no_charts}
     exec(CODE, namespace)  # the preset's own code, shipped with this repository
     return namespace[name]
 
 
 variance_components = preset_function("variance_components")
+evaluate = preset_function("evaluate")
 
 
-def simulate_cells(rng, sizes, L, P, occasion_sd):
-    """Cell means and variances of x_jck = truth_c + l_j + p_jc + e_jck, e_jck ~ N(0, O_j²)."""
+def simulate_answers(rng, sizes, L, P, occasion_sd):
+    """x_jck = truth_c + l_j + p_jc + e_jck with e_jck ~ N(0, O_j²); sizes[j, c] answers per cell.
+
+    Returns the answers as a J x C x max(n) array and a mask of the answers that exist.
+    """
     J, C = sizes.shape
     n_max = int(sizes.max())
     used = np.arange(n_max)[None, None, :] < sizes[:, :, None]
     x = (rng.uniform(30, 70, C)[None, :, None] + rng.normal(0, L, J)[:, None, None]
          + rng.normal(0, P, (J, C))[:, :, None]
          + rng.normal(0, 1, (J, C, n_max)) * np.asarray(occasion_sd, dtype=float)[:, None, None])
+    return x, used
+
+
+def simulate_cells(rng, sizes, L, P, occasion_sd):
+    """Cell means and variances (NaN for a single answer) of simulated answers."""
+    x, used = simulate_answers(rng, sizes, L, P, occasion_sd)
     means = np.where(used, x, 0.0).sum(axis=2) / sizes
     squares = np.where(used, (x - means[:, :, None]) ** 2, 0.0).sum(axis=2)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -110,3 +125,52 @@ def test_single_answers_put_occasion_noise_into_pattern_noise():
     # Level: judge means 20 and 77/3 -> sample variance 289/18, minus (49/6) / 3 = 40/3
     assert m["level_noise_sd"] == pytest.approx(math.sqrt(40 / 3), abs=1e-3)
     assert any("single answer" in w for w in r.warnings)
+
+
+# --- Regression: the whole evaluate() on simulated answers with known components ----------
+
+UNEQUAL_SIZES = np.array([[10] * 15,
+                          [10, 9, 10, 8, 10, 10, 7, 10, 9, 10, 10, 6, 10, 10, 9],
+                          [5, 3, 6, 1, 4, 6, 2, 5, 3, 6, 4, 1, 5, 6, 3]])
+
+
+def answers_table(x, used):
+    """Simulated answers as the results table that a real run produces."""
+    J, C, _ = x.shape
+    j, c, _ = np.nonzero(used)
+    return pd.DataFrame({"model": np.array([f"m{i}" for i in range(J)])[j],
+                         "case_id": np.array([f"c{i:02d}" for i in range(C)])[c],
+                         "parsed_value_num": x[used], "parse_success": True,
+                         "context_variant": "identical", "persona": None})
+
+
+@pytest.mark.parametrize(
+    ("sizes", "occasion_sd", "truth", "tolerance", "reps"),
+    [
+        # 3 models x 15 questions x 10 repetitions; the former formulas gave about
+        # 17.9 / 13.1 / 64
+        (np.full((3, 15), 10), [8, 8, 8], (25, 25, 64), (5.0, 1.5, 0.8), 600),
+        # 2 models x 10 questions x 10 repetitions; formerly about 14.1 / 7.9 / 64
+        (np.full((2, 10), 10), [8, 8], (25, 25, 64), (6.0, 2.0, 1.0), 1000),
+        # Failed answers: the noisiest judge has the fewest, two cells hold a single
+        # answer. Formerly about 18.5 / 18.6 / 71.4
+        (UNEQUAL_SIZES, [4, 8, 12], (25, 25, (16 + 64 + 144) / 3), (5.0, 2.5, 2.0), 600),
+    ],
+    ids=["3x15x10", "2x10x10", "unequal-cells"],
+)
+def test_evaluate_recovers_known_noise_components(sizes, occasion_sd, truth, tolerance, reps):
+    # Level SD 5 and pattern SD 5 (variance 25 each), occasion SD per judge. Averaged over
+    # many simulated audits, evaluate() must hit the true variances. It shows a negative
+    # estimate as 0, which raises the average a little (at most about 0.7 here, for the
+    # level of only 2 judges); the tolerances are about 4.5 standard errors of the average.
+    # evaluate() runs in-process (the sandbox would take about 2 s per call).
+    rng = np.random.default_rng(2026)
+    reported = []
+    for _ in range(reps):
+        result = evaluate(answers_table(*simulate_answers(rng, sizes, 5, 5, occasion_sd)))
+        parts = result["tables"]["decomposition"].set_index("component")["variance"]
+        reported.append(parts[["Level noise", "Stable pattern noise", "Occasion noise"]].to_numpy())
+    level, pattern, occasion = np.mean(reported, axis=0)
+    assert level == pytest.approx(truth[0], abs=tolerance[0])
+    assert pattern == pytest.approx(truth[1], abs=tolerance[1])
+    assert occasion == pytest.approx(truth[2], abs=tolerance[2])
