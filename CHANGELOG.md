@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
 breaking changes.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-05
 
 First release as an installable Python package on PyPI. The library is developed on the
 branch `library-package` and released with tags that start with `lib-v`. The original app
