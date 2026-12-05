@@ -2,15 +2,15 @@
 
 import pytest
 
-from src.config import CUSTOM_MODELS_EXAMPLE_FILE
-from src.model_registry import (
+from llm_noise_bias_audit.config import CUSTOM_MODELS_EXAMPLE_FILE
+from llm_noise_bias_audit.model_registry import (
     CustomModelSpec,
     append_custom_model,
     custom_cloud_spec,
     load_custom_registry,
     remove_custom_model,
 )
-from src.model_spec import ModelSource
+from llm_noise_bias_audit.model_spec import ModelSource
 
 VALID = """
 [[model]]

@@ -11,11 +11,11 @@ def _no_env_keys(monkeypatch, tmp_path):
     for var in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     # Ollama is (almost certainly) unreachable in CI; point it at a closed loopback port.
-    monkeypatch.setattr("src.local_models.OLLAMA_API_BASE", "http://127.0.0.1:9")
+    monkeypatch.setattr("llm_noise_bias_audit.local_models.OLLAMA_API_BASE", "http://127.0.0.1:9")
 
 
 def _app() -> AppTest:
-    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"),
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "src" / "llm_noise_bias_audit" / "ui" / "app.py"),
                            default_timeout=120)
     at.run()
     return at
@@ -52,7 +52,7 @@ def test_failed_model_calls_show_the_provider_error(monkeypatch):
         return httpx.Response(404, json={"error": {"message": "The model does not exist"}})
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-000000000000")
-    monkeypatch.setattr("src.providers.httpx.AsyncClient",
+    monkeypatch.setattr("llm_noise_bias_audit.providers.httpx.AsyncClient",
                         lambda *a, **k: real_client(transport=httpx.MockTransport(handler)))
     at = _app()
     next(t for t in at.toggle if "Practice" in t.label).set_value(False).run()
@@ -88,7 +88,7 @@ def test_model_that_rejects_temperature_still_gets_evaluated(monkeypatch):
         return httpx.Response(200, json=ok)
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-000000000000")
-    monkeypatch.setattr("src.providers.httpx.AsyncClient",
+    monkeypatch.setattr("llm_noise_bias_audit.providers.httpx.AsyncClient",
                         lambda *a, **k: real_client(transport=httpx.MockTransport(handler)))
     at = _app()
     next(t for t in at.toggle if "Practice" in t.label).set_value(False).run()
@@ -180,35 +180,3 @@ def test_metric_help_is_shown_on_results():
     assert not at.exception, at.exception
     assert at.metric, "no metrics rendered"
     assert any(m.help for m in at.metric)
-
-
-def test_malicious_editor_code_disables_run():
-    at = _app()
-    at.text_area(key="code_area").set_value("import os\n").run()
-    assert not at.exception
-    run = at.button(key="run_main")
-    assert run.disabled
-    assert any("Security check failed" in e.value for e in at.error)
-
-
-def test_restart_and_stop_buttons_hand_over_to_the_start_script(monkeypatch):
-    """The sidebar buttons must start the script detached, and never touch a running app here."""
-    calls = []
-    monkeypatch.setattr("ui.app_control.subprocess.Popen",
-                        lambda args, **kw: calls.append((args, kw)))
-    at = _app()
-    at.button(key="app_restart").click().run()
-    assert not at.exception, at.exception
-    assert any("restarting" in i.value for i in at.sidebar.info)
-    at.button(key="app_stop").click().run()
-    assert any("stopping" in i.value for i in at.sidebar.info)
-    assert [c[0][-1] for c in calls] == ["restart", "stop"]
-    assert all(c[0][-2].endswith("scripts/start_app.sh") for c in calls)
-    assert all(c[1]["start_new_session"] for c in calls)
-
-
-def test_app_control_rejects_unknown_commands():
-    from ui.app_control import launch
-
-    with pytest.raises(ValueError):
-        launch("rm -rf /")

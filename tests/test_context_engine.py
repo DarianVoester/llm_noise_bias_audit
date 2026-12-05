@@ -4,14 +4,14 @@ from collections import Counter
 
 import pytest
 
-from src.cases import EXAMPLE_CASES_CSV, CaseSetError, cases_from_csv, single_case
-from src.context_engine import (
+from llm_noise_bias_audit.cases import EXAMPLE_CASES_CSV, CaseSetError, cases_from_csv, single_case
+from llm_noise_bias_audit.context_engine import (
     VariationConfig,
     VariationMode,
     balanced_orders,
     build_windows,
 )
-from src.schemas import SchemaConfig, SchemaType
+from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
 
 PCT = SchemaConfig(type=SchemaType.PERCENTAGE)
 CASES = single_case("Estimate the probability that the project finishes on time.")

@@ -40,7 +40,8 @@ app measures three things:
 You need no account and no key for this. The app comes with three practice models. They are
 simulations, they cost nothing and they answer at once.
 
-1. Open the app. In Codespaces it starts by itself. Otherwise run `streamlit run app.py`.
+1. Open the app. In Codespaces it starts by itself. Otherwise install it with
+   `pip install "llm-noise-bias-audit[ui]"` and start it with `llm-noise-bias-audit-app`.
 2. You are on the page **Start here**. The first test, "Does a model give the same answer
    every time?", is already selected.
 3. Press **Run the test** under step 2.
@@ -61,7 +62,7 @@ The sidebar on the left holds the settings. The defaults work, so you can ignore
 first. It has a switch for practice mode, the list of models to test, a slider for the
 number of repetitions per model and a slider for the randomness of the answers (called
 temperature). Further down you can enter API keys for real models. Less common settings sit
-under **More settings**. At the bottom, **App: restart or stop** does what it says.
+under **More settings**.
 
 The tabs at the top are the pages of the app:
 
@@ -74,7 +75,7 @@ The tabs at the top are the pages of the app:
   settings fit together, and you can start the run here as well.
 - **3 · Results** shows the result in one or two sentences, then the numbers, charts, every
   single answer and the downloads.
-- **More models** is for installing free local models or connecting a model of your own.
+- **More models** is for using free local models (Ollama) or connecting a model of your own.
   You do not need it to try the app.
 
 Most settings have a small question mark next to them. Move the mouse over it for a short
@@ -215,6 +216,10 @@ models. The result names the largest of three components:
 | Stable pattern noise | Models react differently to particular questions | Hard to fix. Compare the questions |
 | Occasion noise | The same model gives different answers to the same question | Lower the temperature or average several answers |
 
+The three parts are estimates for models and questions like yours, not just a description
+of this one run. With only two or three models, level noise in particular is very
+uncertain, and the result says so.
+
 **Categorical stability** answers whether the model changes its mind. Mode agreement is the
 share of repetitions that gave the most common answer, so close to 100 % is good. The flip
 rate is the opposite. With two options, 50 % means the model might as well toss a coin. A
@@ -250,8 +255,8 @@ of password you get from the provider, and the provider bills you for each reque
 **Use real AI models (API keys)** in the sidebar, enter the key and switch practice mode
 off. In Codespaces you can store keys as Codespaces Secrets instead.
 
-Local models are free. Open the tab **More models**, install Ollama and download a small
-model such as `gemma3:270m`. They run on the machine itself and are slow without a graphics
+Local models are free. Install Ollama from <https://ollama.com/download>, download a small
+model in a terminal with `ollama pull gemma3:270m`, and check the tab **More models**. They run on the machine itself and are slow without a graphics
 card.
 
 If you run a model server of your own, connect it in the tab **More models** as well. See
@@ -278,7 +283,7 @@ sent.
 
 **The run button is grey.** A yellow or red message near the button says why. Usually no
 model is selected, a field is empty, or the settings check found a combination that cannot
-work. If you edited the analysis code, it may have failed the security check.
+work.
 
 **"This analysis needs at least 2 different questions".** In **1 · Question**, choose *Several questions
 (CSV file)*. The built-in example file has three.
@@ -315,10 +320,11 @@ length limit on thinking. Raise *Longest allowed answer (tokens)* under **More s
 answers. Set it to 0.7.
 
 **Only practice models are listed.** No API key or local model was found. Add a key in the
-sidebar or install a model in **More models**.
+sidebar or start Ollama with a model (see **More models**).
 
-**"Analysis process exit code 1 … No module named …".** The Python environment is
-incomplete. Rebuild the Codespace or Dev Container, or reinstall `requirements.txt`.
+**"No module named …".** The Python environment is incomplete. Run
+`pip install --upgrade "llm-noise-bias-audit[ui]"`, or rebuild the Codespace or Dev
+Container.
 
 **The app does not open in Codespaces.** Open the **PORTS** panel and click the globe icon
 next to port 8501. Keep the port private. If nothing answers there, the app is not running:
@@ -335,20 +341,13 @@ Anthropic, Gemini, OpenRouter or GitHub key to other servers.
 **"an API key is only sent to a public endpoint over https://".** Use the `https://` address
 of the server, or remove the key variable if the server needs none.
 
-**"'.agg' must be called directly" in the security check.** In your own analysis code,
-write `df.agg(...)`, `df.apply(...)` and similar in one piece. Storing such a method in a
-variable first (`f = df.agg`) is not allowed.
-
-**"sandbox: … is not allowed".** Your analysis code tried to open a file, use the network or
-start a program. The analysis only works with the answers table it receives.
-
-**The app hangs, shows an `ImportError` or behaves oddly after an update.** Restart it. In
-the app, open *App: restart or stop* at the bottom of the sidebar and press **Restart**. If
-the page itself no longer works, press Ctrl+Shift+B in VS Code, or type
-`bash scripts/start_app.sh restart` in a terminal. Wait about ten seconds and reload the
+**The app hangs, shows an `ImportError` or behaves oddly after an update.** Restart it: press
+Ctrl+C in the terminal where it runs and start `llm-noise-bias-audit-app` again. In
+Codespaces, press Ctrl+Shift+B in VS Code, or type `bash scripts/start_app.sh restart` in a
+terminal. Wait about ten seconds and reload the
 page. Results you have not downloaded are lost by a restart.
 
-**I want to end the app.** Press **Stop** in the same place, or run
+**I want to end the app.** Press Ctrl+C in its terminal. In Codespaces, run
 `bash scripts/start_app.sh stop`. In Codespaces, stopping the codespace itself (on
 github.com/codespaces) ends everything and stops it using up your free hours.
 

@@ -3,7 +3,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from src.model_registry import CustomModelSpec, apply_probe, probe
+from llm_noise_bias_audit.model_registry import CustomModelSpec, apply_probe, probe
 
 
 def _resp(text, logprobs=None):

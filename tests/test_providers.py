@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from src.providers import (
+from llm_noise_bias_audit.providers import (
     ANTHROPIC_VERSION,
     GEMINI_OPENAI_BASE,
     ProviderError,
@@ -259,11 +259,11 @@ def test_unrelated_bad_request_is_not_hidden():
 
 def test_runner_uses_provider_client_end_to_end(monkeypatch):
     """Runner -> providers.acompletion -> mocked HTTP, incl. retry on 429 and cost."""
-    from src.cases import single_case
-    from src.context_engine import VariationConfig, build_windows
-    from src.llm_runner import RunParams, run_audit
-    from src.model_registry import cloud_model_specs
-    from src.schemas import SchemaConfig, SchemaType
+    from llm_noise_bias_audit.cases import single_case
+    from llm_noise_bias_audit.context_engine import VariationConfig, build_windows
+    from llm_noise_bias_audit.llm_runner import RunParams, run_audit
+    from llm_noise_bias_audit.model_registry import cloud_model_specs
+    from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
 
     calls = {"n": 0}
 
@@ -278,7 +278,7 @@ def test_runner_uses_provider_client_end_to_end(monkeypatch):
     def fake_client(*a, **k):
         return real_client(transport=httpx.MockTransport(handler))
 
-    monkeypatch.setattr("src.providers.httpx.AsyncClient", fake_client)
+    monkeypatch.setattr("llm_noise_bias_audit.providers.httpx.AsyncClient", fake_client)
     schema = SchemaConfig(type=SchemaType.PERCENTAGE)
     windows = build_windows(single_case("x"), VariationConfig(), schema, n=2, design_seed=1)
     model = cloud_model_specs({"openai": "sk-test"})[0]
@@ -291,16 +291,16 @@ def test_runner_uses_provider_client_end_to_end(monkeypatch):
 
 def test_runner_records_settings_the_provider_dropped(monkeypatch):
     """Real HTTP path: Claude refuses temperature -> every row is answered and marked."""
-    from src.cases import single_case
-    from src.context_engine import VariationConfig, build_windows
-    from src.llm_runner import RunParams, call_failed_mask, run_audit
-    from src.model_registry import custom_cloud_spec
-    from src.schemas import SchemaConfig, SchemaType
+    from llm_noise_bias_audit.cases import single_case
+    from llm_noise_bias_audit.context_engine import VariationConfig, build_windows
+    from llm_noise_bias_audit.llm_runner import RunParams, call_failed_mask, run_audit
+    from llm_noise_bias_audit.model_registry import custom_cloud_spec
+    from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType
 
     handler, calls = _picky({"temperature"}, "`temperature` is deprecated for this model.",
                             protocol="anthropic")
     real_client = httpx.AsyncClient
-    monkeypatch.setattr("src.providers.httpx.AsyncClient",
+    monkeypatch.setattr("llm_noise_bias_audit.providers.httpx.AsyncClient",
                         lambda *a, **k: real_client(transport=httpx.MockTransport(handler)))
     schema = SchemaConfig(type=SchemaType.PERCENTAGE)
     windows = build_windows(single_case("x"), VariationConfig(), schema, n=10, design_seed=1)

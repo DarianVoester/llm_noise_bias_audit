@@ -2,10 +2,12 @@
 
 ## Intended scope
 
-LLM Noise & Bias Audit Studio is a single-user research prototype. It is designed
-to run inside an isolated GitHub Codespace or a local VS Code Dev Container.
+LLM Noise & Bias Audit is a single-user research prototype: a Python library
+(`pip install llm-noise-bias-audit`) and an optional local web app (`[ui]` extra). It is
+designed to run on your own computer, in a virtual environment, a GitHub Codespace or a
+local Dev Container.
 
-It is not designed or tested for public multi-user hosting. Do not deploy it on
+It is not designed or tested for public multi-user hosting. Do not deploy the app on
 a public server. If you do anyway, you are responsible for authentication, network
 isolation and rate limiting.
 
@@ -18,52 +20,39 @@ isolation and rate limiting.
 
 | Asset | Threat | Intended mitigation (best effort) |
 |---|---|---|
-| API keys | leakage via disk, logs, exports, error messages, child processes | Keys intended to live only in `st.session_state` or env (Codespaces Secrets) and not to be persisted; regex masking of error messages; sandbox child started with an allowlisted environment (`sandbox_environ`) |
+| API keys | leakage via disk, logs, exports, error messages, child processes | Keys intended to live only in `st.session_state` or env (Codespaces Secrets) and not to be persisted; regex masking of error messages |
 | API keys | a custom endpoint entry that sends another service's key to a foreign server | `api_key_env` may not name a provider key (`OPENAI_API_KEY`, ...) or a `GITHUB_`/`AWS_`/`AZURE_`/`GOOGLE_` variable; a key goes to a public host over `https://` only; no HTTP redirects are followed |
-| Host / container | malicious or buggy analysis code in the editor | AST validation + separate process + audit hook + resource limits + hard timeout (see below) |
-| App UI | other machines on the network using the app (no login) | Streamlit listens on `127.0.0.1` only (`.streamlit/config.toml`, `scripts/start_app.sh`) |
+| Host / container | arbitrary code typed into the app | Not possible by design: the app only runs the analyses that ship with the package and has no code editor (see below) |
+| App UI | other machines on the network using the app (no login) | Streamlit listens on `127.0.0.1` only (`llm-noise-bias-audit-app`, the app's `.streamlit/config.toml`, `scripts/start_app.sh`) |
 | Spreadsheet users | CSV/Excel formula injection from LLM output | Cells and column headers starting with `= + - @ \t \r` (after leading blanks) are prefixed with `'` on export |
 | Local model servers | unauthenticated Ollama / OpenAI-compatible APIs | Bound to `127.0.0.1`; never forwarded; custom endpoint URLs restricted to loopback / private networks unless explicitly overridden; link-local / metadata addresses always refused, also as IPv4-mapped IPv6, hex / decimal notation or a host name that resolves to them; proxy variables ignored for local servers |
 | App availability | oversized or pathological model replies | Replies over 5 MB are discarded; parsing is linear in the reply length and capped at 200 000 characters |
-| Supply chain | compromised PyPI packages or GitHub Actions | Hash-pinned `requirements.txt` and `requirements-dev.txt` (development tools: pytest, ruff, pip-audit, uv), both installed with `--require-hashes`; `pip-audit` + blocklist in CI; GitHub Actions pinned to commit hashes; Dependabot. **Open:** the Dev Container image is referenced by tag, not by digest |
-| Shell | command injection through model names | Strict regex validation of tags; subprocess calls use argument lists (`shell=False`) |
+| API keys | keys typed into notebooks or scripts and later committed | `set_api_key()` reads the key with hidden input into the running process only; the README advises against keys in code; keys are excluded from object printouts (`repr`) |
+| API keys / cost | a wrong key or model id retried many times | After HTTP 401/403/404 the remaining requests to that model are not sent; cost and request limits are checked before the first request |
+| Library users | a crafted `.xlsx` or `.csv` given to `load_report()` | Files over 50 MB, Excel files that unpack to over 250 MB or hold over 2000 parts are refused before parsing; `defusedxml` is a dependency, so openpyxl parses without XML entity expansion |
+| App availability | large uploads | Streamlit upload limit 10 MB (the only upload is a CSV list of questions) |
+| Supply chain | compromised PyPI packages or GitHub Actions | For development and CI: hash-pinned `requirements.txt` and `requirements-dev.txt`, installed with `--require-hashes`; `pip-audit` + blocklist in CI; GitHub Actions pinned to commit hashes; Dependabot. The published package declares minimum versions only, like other libraries; pin and audit your own environment. **Open:** the Dev Container image is referenced by tag, not by digest |
+| Release process | a stolen upload token, a tampered release | Releases are built and uploaded by GitHub Actions with PyPI Trusted Publishing (OIDC, no stored token) and digital attestations; uploads need manual approval in a protected GitHub environment |
+| Shell | command injection through model names | Strict regex validation of model names; the only subprocess (the app launcher) uses an argument list (`shell=False`) |
 
-## Analysis-code sandbox (`src/evaluator.py`)
+## Analyses run only shipped code
 
-The sandbox is defense in depth, not a security boundary. The real boundary is
-the container you run the app in.
+Earlier versions of the app had a code editor whose contents ran in a best-effort
+sandbox. Since version 0.1.0 of the library this editor and the sandbox are gone. The six
+built-in analyses are ordinary Python modules in `llm_noise_bias_audit/analyses/` and run
+in the same process as the rest of the library. The app shows their code read-only and
+never executes code typed in by a user.
 
-1. AST validation rejects: all imports, `while` loops, `global`/`nonlocal`,
-   class definitions, async code, any name or attribute starting with `_`,
-   dangerous builtins (`open`, `exec`, `eval`, `compile`, `getattr`, `__import__`, ...),
-   also when reached as an attribute (`module.getattr`, `module.import_module`),
-   and dangerous attributes (`format`, `read_*`, `to_*`, `load`, `eval`, `query`, ...).
-   Methods that take a function name as a string (`agg`, `apply`, `transform`, ...) must
-   be called directly; they cannot be stored in a variable or passed on.
-2. Restricted globals: only an allowlist of builtins plus pre-injected `np`, `pd`,
-   `stats`, `px`, `go`, `math`.
-3. Process isolation: execution in a fresh `spawn`ed process that receives only an
-   allowlist of environment variables (`PATH`, locale, thread counts, ...).
-4. Audit hook (`sys.addaudithook`, cannot be removed) installed before the user code
-   runs: refuses sockets, new processes, `ctypes`, file writes, and file or directory
-   reads outside the Python installation. This is what limits the damage if the
-   validator is bypassed.
-5. Resource limits (Linux): address space, CPU time, no file creation.
-6. Hard wall-clock timeout (default 5 s) followed by `terminate()`/`kill()`.
-7. Validated output: only JSON-serialisable metrics, tables and Plotly figure JSON
-   are returned to the UI.
-
-Known limits: the validator is a blocklist over large libraries and may have further
-gaps; the audit hook does not see what native library code does on its own; on Windows
-and macOS there are no memory limits. Do not paste analysis code from sources you do
-not trust.
+If you run your own analysis on the result table from Python, it is your code, running
+with your permissions, like any other script.
 
 ## Port policy
 
 - Port 8501 (Streamlit) must stay **private** in Codespaces. A public port would let
-  anyone with the URL use your API keys and run analysis code.
-- The app has no login. It listens on `127.0.0.1` only (`[server] address` in
-  `.streamlit/config.toml`). Do not change this to `0.0.0.0` and do not publish the port
+  anyone with the URL use your API keys.
+- The app has no login. It listens on `127.0.0.1` only (the launcher passes
+  `--server.address 127.0.0.1`, and the app's `.streamlit/config.toml` sets the same). The launcher prints a warning
+  if `--server.address` is set to anything else. Do not change this to `0.0.0.0` and do not publish the port
   from a container (`docker run -p ...`) on a shared network.
 - Port 11434 (Ollama) is bound to loopback and is never forwarded.
 - Custom endpoint host names are checked when they are configured; the name is resolved
@@ -75,7 +64,7 @@ not trust.
 In 2026 several LiteLLM releases on PyPI were compromised (`1.82.7`, `1.82.8`,
 `1.107.0`). Early development versions of this project pinned `litellm==1.106.2`; its
 dependency tree also kept `filelock < 4` with open advisories. LiteLLM was removed on
-2026-11-08. All LLM calls now go through `src/providers.py`, a small client built on
+2026-11-08. All LLM calls now go through `llm_noise_bias_audit/providers.py`, a small client built on
 `httpx` (already a dependency) that speaks the OpenAI Chat Completions and Anthropic
 Messages protocols. This reduced the locked dependencies from 81 to 47 packages.
 CI fails if `litellm` reappears in `requirements.txt`.
@@ -84,7 +73,10 @@ If you ever installed one of the compromised versions in any environment, **rota
 API keys and cloud credentials** that were present on that machine.
 
 Upgrade policy (intention, not a commitment): dependency bumps via pull requests, not to
-releases younger than 7 days.
+releases younger than 7 days (`.github/dependabot.yml` sets a 7-day cooldown; Dependabot
+reads that file from the default branch). The
+package requires `streamlit>=1.54` for the app, because older versions have published
+vulnerabilities.
 
 ## Reporting a vulnerability
 
@@ -98,4 +90,6 @@ guaranteed response time, no obligation to fix, and no bug bounty.
 ## Supported versions
 
 There are no supported versions in the sense of a maintenance commitment. If security
-fixes are made, they go to the latest commit on `main` only.
+fixes to the library are made, they go to the latest commit on `library-package` and, when
+a release is made, to the latest version on PyPI only. The original app on `main` is
+separate.

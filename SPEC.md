@@ -6,6 +6,13 @@
 > design goals and intended behaviour, not guaranteed properties. See README section
 > "AI-Assisted Development" and [DISCLAIMER.md](DISCLAIMER.md).
 
+> **Status note (library release 0.1.0):** The project is now also a Python library
+> (`pip install llm-noise-bias-audit`, app via the `[ui]` extra). Since then the
+> analysis-code editor and its sandbox, and the Ollama installer, model download and GGUF
+> import, are no longer part of the project. Sections below that describe them are kept
+> for history. The current behaviour is described in README.md, SECURITY.md and
+> CHANGELOG.md.
+
 > **Positioning:** This is a **research prototype / educational tool** for single-user use
 > in GitHub Codespaces or a local dev container. It is NOT designed for public
 > multi-user hosting.
@@ -240,6 +247,10 @@ All numeric metrics get **bootstrap 95% CIs** (default 1000 resamples, seeded).
 2. **MPD & RMS noise**: intra- and inter-model; normalized by scale range where defined.
 3. **Noise audit (Level / Pattern / Occasion)**: two-way decomposition over
    judges x cases with replicates: `System^2 = Level^2 + StablePattern^2 + Occasion^2`.
+   Unbiased method-of-moments estimates of the two-way random-effects model: interaction
+   over (J-1)(C-1) degrees of freedom minus the mean sampling variance of the cell means,
+   level from the sample variance (`ddof=1`) of the judge means minus interaction / C;
+   negative estimates are shown as 0 with a warning.
    Requires >= 2 cases and >= 2 judges; otherwise explains why it cannot run.
 4. **Categorical stability**: mode agreement, flip rate defined as
    `1 - mode share`, pairwise disagreement, normalized Shannon entropy.

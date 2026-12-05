@@ -11,13 +11,14 @@
 ## 1. Nature of the project (non-commercial)
 
 - The software is developed and published by a private individual, free of charge,
-  as free and open-source software under the [MIT License](LICENSE).
+  as free and open-source software under the [MIT License](LICENSE), on GitHub and as a
+  package on the Python Package Index (PyPI).
 - It is supplied outside the course of any commercial activity: it is not sold, there
   is no paid version, no paid support, no advertising, no tracking and no monetisation of
   user data.
 - The maintainer does not operate the software as a hosted service. Every user runs
-  their own copy (GitHub Codespaces, Dev Container or local machine) and is the
-  operator of that copy.
+  their own copy (installed from PyPI, GitHub Codespaces, Dev Container or local
+  machine) and is the operator of that copy.
 - Anyone who forks, redistributes, hosts or integrates this software as part of a
   commercial activity acts on their own responsibility and takes on any obligations that
   come with that (for example under the EU Cyber Resilience Act (EU) 2024/2847 or the EU
@@ -49,10 +50,8 @@ law.
 
 Known defects and limits are documented openly so you can judge the risk yourself:
 
-- Sandbox: the analysis-code sandbox is a best-effort defence (AST checks, separate
-  process, audit hook, resource limits), not a hardened security boundary. A security
-  review in November 2026 found and closed ways around the AST checks; more may exist.
-  On Windows and macOS there are no memory limits. See [SECURITY.md](SECURITY.md).
+- Analyses: only the analyses that ship with the package are run by the app. If you
+  apply your own code to the results, you are responsible for that code.
 - No login: the app has no user accounts or passwords. It listens on `127.0.0.1` only;
   whoever can reach it can use it with your keys.
 - Endpoint checks: addresses of custom model servers are checked when you enter them, not
@@ -83,7 +82,7 @@ By running the software you accept that you alone are responsible for:
 | Data you submit | Prompts and CSV files are sent to the model provider you select. **Do not submit personal data or confidential information** unless you have a legal basis and the necessary agreements. For any personal data you process, you are the controller under the GDPR, not the author of this software. |
 | Model licenses | You download model weights yourself and must respect their licenses (e.g. Gemma Terms of Use, Llama Community License, Apache-2.0). |
 | Analysis code | Python code you write or paste into the Statistics editor runs on your machine. Only run code you understand. |
-| Port visibility | Keep port 8501 **private**. If you make it public, anyone with the URL can use your API keys and run analysis code. The same applies if you change the server address from `127.0.0.1` to `0.0.0.0` or publish the port from a container. |
+| Port visibility | Keep port 8501 **private**. If you make it public, anyone with the URL can use your API keys. The same applies if you change the server address from `127.0.0.1` to `0.0.0.0` or publish the port from a container. |
 | Custom endpoints | You choose which servers receive your prompts and keys. Allow public endpoints only for servers you trust, and give each server a key variable of its own. |
 | Use of results | Results are statistical estimates of model behaviour for research and education. They are not professional, legal, medical, financial or HR advice. |
 

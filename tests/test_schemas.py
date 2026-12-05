@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from src.schemas import (
+from llm_noise_bias_audit.schemas import (
     SchemaConfig,
     SchemaType,
     build_format_instructions,
@@ -163,7 +163,7 @@ def test_hostile_replies_are_parsed_quickly(raw):
     """A broken or hostile server must not be able to block the app with one reply."""
     import time
 
-    from src.schemas import SchemaConfig, SchemaType, parse_response
+    from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType, parse_response
 
     t0 = time.perf_counter()
     parse_response(raw, SchemaConfig(type=SchemaType.FLOAT))
@@ -171,7 +171,7 @@ def test_hostile_replies_are_parsed_quickly(raw):
 
 
 def test_answer_line_variants_still_parse():
-    from src.schemas import SchemaConfig, SchemaType, parse_response
+    from llm_noise_bias_audit.schemas import SchemaConfig, SchemaType, parse_response
 
     schema = SchemaConfig(type=SchemaType.FLOAT)
     for raw in ("ANSWER: 42", "**Answer:** 42", "  answer = 42  ", "Reasoning...\nAnswer:\n42",

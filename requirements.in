@@ -12,5 +12,6 @@ pandas
 numpy
 scipy
 openpyxl
+defusedxml  # hardens openpyxl against XML attacks (load_report)
 pydantic>=2
 httpx
