@@ -45,8 +45,9 @@ def _settings_parser() -> argparse.ArgumentParser:
     g.add_argument("--scale", nargs=2, type=int, metavar=("LOW", "HIGH"),
                    help="range for 'scale', e.g. --scale 1 5")
     g.add_argument("--truth", metavar="NUMBER", help="the correct answer, if known")
-    g.add_argument("--analysis", help="noise, mse, flip, anchoring, ranking or a preset id "
-                                      "(default: the best fit)")
+    g.add_argument("--analysis", help="noise (spread of the answers), audit (noise audit: "
+                                      "level, pattern and occasion noise), mse, flip, "
+                                      "anchoring, ranking or a preset id (default: the best fit)")
     g.add_argument("--temperature", type=float, default=None,
                    help="randomness from 0 to 2 (default 0.7)")
     g.add_argument("--personas", action="store_true",

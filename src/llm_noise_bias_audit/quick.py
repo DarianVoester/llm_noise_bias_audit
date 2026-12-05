@@ -120,7 +120,8 @@ def _text_list(value: str | Sequence[str] | None, name: str) -> list[str] | None
 _ANALYSIS_ALIASES = {
     "mse": "mse_decomposition", "bias": "mse_decomposition", "error": "mse_decomposition",
     "noise": "mpd_rms_noise", "mpd": "mpd_rms_noise", "rms": "mpd_rms_noise",
-    "judges": "noise_audit", "flip": "categorical_stability", "flips": "categorical_stability",
+    "audit": "noise_audit", "judges": "noise_audit",
+    "flip": "categorical_stability", "flips": "categorical_stability",
     "categorical": "categorical_stability", "stability": "categorical_stability",
     "anchoring": "anchoring_framing_effect", "framing": "anchoring_framing_effect",
     "effect": "anchoring_framing_effect", "ranking": "ranking_stability",
@@ -129,14 +130,18 @@ _ANALYSIS_ALIASES = {
 
 
 def resolve_analysis(name: str) -> Preset:
-    """The analysis for a preset id or a short name such as "noise", "mse" or "flip"."""
+    """The analysis for a preset id or a short name such as "noise", "audit", "mse" or "flip".
+
+    "noise" is the spread of the answers (mpd_rms_noise); "audit" is the noise audit
+    (noise_audit), which splits disagreement into level, pattern and occasion noise.
+    """
     key = str(name).strip().lower().replace("-", "_").replace(" ", "_")
     key = _ANALYSIS_ALIASES.get(key, key)
     if key not in PRESETS_BY_ID:
         raise AuditSetupError(
             f"Unknown analysis {name!r}.{_did_you_mean(key, list(PRESETS_BY_ID))} "
-            f"Available: {', '.join(PRESETS_BY_ID)} (short names: noise, mse, flip, "
-            "anchoring, ranking).")
+            f"Available: {', '.join(PRESETS_BY_ID)} (short names: noise = spread of the "
+            "answers, audit = noise audit, mse, flip, anchoring, ranking).")
     return PRESETS_BY_ID[key]
 
 

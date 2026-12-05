@@ -158,7 +158,9 @@ def _combination_guide() -> None:
             "repetitions into two groups |\n"
             "| Randomness (temperature) | 0.7 | At 0 most models repeat themselves; above 1.2 "
             "answers become erratic |\n"
-            "| Models | 2 or 3 | Lets you compare; a noise audit needs at least 2 |\n"
+            "| Models | 2 or 3 to compare them, 5 or more for a noise audit | A noise audit runs "
+            "from 2 judges (models, or model + persona), but below 5 its level noise is very "
+            "uncertain |\n"
             "| Questions | 1 for a quick check, 3 or more for a noise audit | The causes of "
             "disagreement can only be told apart with several questions |")
         st.caption(f"The tab **{TAB_RUN}** checks your settings and tells you if something "

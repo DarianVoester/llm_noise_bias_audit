@@ -148,6 +148,14 @@ def to_html(report: AuditReport, charts: bool = True) -> str:
     no_charts = "" if (report.figures or not charts) else (
         '<p class="note">Charts are included when Plotly is installed: '
         'pip install "llm-noise-bias-audit[ui]".</p>')
+    # The noise audit estimates components for judges and cases like these (see
+    # analyses/noise_audit.py); the other analyses describe the answers at hand.
+    scope = ("The noise audit estimates level, pattern and occasion noise for judges and "
+             "questions like these under these settings, not only for these answers; with "
+             "fewer than 5 judges the estimates are very uncertain."
+             if report.preset.id == "noise_audit" else
+             "The numbers describe these answers under these settings, not the model in "
+             "general.")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -163,9 +171,8 @@ def to_html(report: AuditReport, charts: bool = True) -> str:
 <p class="sub">Created {_e(stamp)} with llm-noise-bias-audit {_e(__version__)}</p>
 {report_body(report, charts=charts)}
 {no_charts}
-<footer>Research and teaching tool. The numbers describe these answers under these settings,
-not the model in general. Check results yourself before relying on them. Every single answer
-is in the .xlsx or .csv export (report.save("audit.xlsx")).</footer>
+<footer>Research and teaching tool. {_e(scope)} Check results yourself before relying on
+them. Every single answer is in the .xlsx or .csv export (report.save("audit.xlsx")).</footer>
 </main>
 </body>
 </html>

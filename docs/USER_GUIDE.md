@@ -170,7 +170,9 @@ Leave the randomness (temperature) at 0.7. At 0 most models simply repeat themse
 they look more consistent than they are. Above 1.2 the answers become erratic and often
 break the answer format.
 
-Two or three models are enough for a comparison. The noise audit needs at least two.
+Two or three models are enough for a comparison. The noise audit runs with two, but its
+result becomes dependable only from about five judges (models, or one model playing
+several roles).
 
 One question is fine for a quick check. The noise audit needs three or more, because the
 different causes of disagreement can only be told apart across several questions.

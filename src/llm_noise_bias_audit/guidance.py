@@ -83,7 +83,8 @@ RECIPES: list[Recipe] = [
     Recipe("noise_audit", "Why do different models disagree?",
            "Several questions go to several models. The result separates three causes: one "
            "model is always stricter, models react differently to particular questions, or "
-           "the answers simply wobble at random. Needs at least 2 models.",
+           "the answers simply wobble at random. Needs at least 2 models; from about 5 "
+           "judges (models, or model + persona) the split is dependable.",
            SchemaType.PERCENTAGE, VariationMode.OCCASION, "noise_audit", 10, 0.7,
            use_case_file=True, min_models=2),
     Recipe("anchoring", "Does an irrelevant number sway the answer?",

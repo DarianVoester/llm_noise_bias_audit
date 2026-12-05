@@ -130,4 +130,6 @@ Nothing leaves your computer and nothing is billed.
 
 What the numbers mean, and which test fits which question, is explained in the
 [User Guide](USER_GUIDE.md). This is a research and teaching tool: the numbers describe
-these answers under these settings, not the model in general.
+these answers under these settings, not the model in general. The noise audit is the
+exception: it estimates the noise for models and questions like these, which needs about
+five or more judges to be dependable.

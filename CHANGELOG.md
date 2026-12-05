@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
 breaking changes.
 
+## [0.1.2] - unreleased
+
+### Added
+
+- Short name `analysis="audit"` (`--analysis audit` in the terminal) for the noise audit.
+  `"noise"` still means the spread of the answers (`mpd_rms_noise`); the help texts and the
+  README now say so.
+- Regression tests that run the noise audit's `evaluate()` on simulated answers with known
+  level, pattern and occasion noise (3 × 15 × 10, 2 × 10 × 10 and unequal cell sizes).
+
+### Changed
+
+- The noise audit is recommended with 5 or more judges (models, or model + persona) in
+  the app's guide, the user guide and the analysis help, matching its warning: below that,
+  level noise is very uncertain. The help also says that occasion noise needs at least 2
+  answers per model and question and that an estimate below zero is shown as 0.
+- HTML report and getting-started guide: for the noise audit they now say that the numbers
+  are estimates for judges and questions like these, not only a description of these
+  answers.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added
@@ -25,6 +45,10 @@ breaking changes.
   questions have different numbers of valid answers and when models differ in their
   occasion noise. The same data therefore gives larger level and pattern noise and a
   smaller share of occasion noise than in 0.1.0.
+  **Results from 0.1.0 underestimate level and pattern noise and should be analysed
+  again.** Saved answers can be re-analysed without new requests:
+  `llm-noise-bias-audit open audit.xlsx --analysis noise_audit` in the terminal, or
+  `load_report("audit.xlsx", analysis="noise_audit")` in Python.
 - Noise audit: questions that are left out because a model gave no valid answer no longer
   count towards occasion noise.
 

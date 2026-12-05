@@ -184,8 +184,10 @@ Gemini and OpenRouter work with an API key. The provider bills you for every req
 set a spending limit there.
 
 Typos are caught before anything is sent, with a suggestion: `models="gpt-4o-mini"` asks
-*Did you mean 'openai/gpt-4o-mini'?*, and `analysis="noise"`, `"mse"`, `"flip"`,
-`"anchoring"` and `"ranking"` work as short names.
+*Did you mean 'openai/gpt-4o-mini'?*, and `analysis="noise"`, `"audit"`, `"mse"`, `"flip"`,
+`"anchoring"` and `"ranking"` work as short names. `"noise"` is the spread of the answers
+(`mpd_rms_noise`); `"audit"` is the noise audit (`noise_audit`), which splits the
+disagreement of several models into level, pattern and occasion noise.
 
 ### Step by step
 
@@ -294,7 +296,7 @@ open the menu at the top right, then **Settings → Theme**.
 |---|---|
 | `mse_decomposition` | you pass the correct answer: `truth=42` |
 | `mpd_rms_noise` | the answer is a number, a percentage or a rating |
-| `noise_audit` | you ask for it with `analysis="noise_audit"` (needs 2+ questions and 2+ models) |
+| `noise_audit` | you ask for it with `analysis="audit"` or `"noise_audit"` (needs 2+ questions and 2+ models; dependable from about 5 judges) |
 | `categorical_stability` | the answer is yes/no or one of several `options` |
 | `anchoring_framing_effect` | you pass `anchor="..."` or `framing=("...", "...")` |
 | `ranking_stability` | the question asks to rank `options` |
