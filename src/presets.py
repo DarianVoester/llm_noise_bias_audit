@@ -495,8 +495,13 @@ PRESET_NOISE_AUDIT = Preset(
         "fix, and often the largest part in the book's studies.\n"
         "- **Occasion noise** high → the same model gives different answers to the identical "
         "prompt. Lower the temperature or average several answers.\n"
-        "- Needs ≥ 2 cases and ≥ 2 judges. With Boolean answers it works on proportions and "
-        "is only approximate."
+        "- Needs ≥ 2 cases and ≥ 2 judges, and at least 2 answers per model and question: "
+        "with a single answer, occasion noise cannot be measured and counts as pattern noise.\n"
+        "- Dependable from about 5 judges (models, or model + persona). With 2 or 3, level "
+        "noise in particular is very uncertain.\n"
+        "- A part estimated below zero is shown as 0, with a warning: it cannot be told apart "
+        "from zero.\n"
+        "- With Boolean answers it works on proportions and is only approximate."
     ),
     code=NOISE_AUDIT_CODE,
     requires_cases=2,
