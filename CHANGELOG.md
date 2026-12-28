@@ -5,6 +5,38 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
 breaking changes.
 
+## [0.1.3] - 2026-12-28
+
+### Fixed
+
+- Output parsing (`schemas.py`): JSON booleans (`true`/`false`) are no longer coerced to
+  `1.0`/`0.0` in numeric schemas (`percentage`, `float`, `likert`); enum and ranking options
+  with trailing punctuation (e.g. `"Dr."`, `"A, Inc."`) now match cleanly without false
+  matches on punctuation-only inputs.
+- Built-in analyses (`analyses/`): guarded missing `scale_min`/`scale_max` columns in
+  `scale_span()`; handled `n=1` (`NaN`) cleanly in `mpd` and `ranking` without selecting
+  unmeasurable models as `least_stable_model` or emitting `Mean of empty slice` warnings;
+  filtered `NaN` values and empty groups in `effect.py` (`compare_boolean`); filtered empty
+  ranking lists (`[]`).
+- Reports and CLI (`quick.py`, `report_html.py`, `llm_runner.py`, `tools.py`):
+  `AuditReport.save()` now raises `AuditSetupError` on unsupported file extensions so the CLI
+  exits cleanly with code `2`; `load_report()` normalises empty Excel `run_config` cells
+  (`NaN` → `None`), validates `truth` via `_number()` (including decimal commas), raises
+  `AuditSetupError` on unknown `schema_type`, and handles minimal CSVs without `cost_usd`,
+  `error`, or `case_id` columns across `summary()` and HTML export.
+
+### Security
+
+- Streaming response size limits: `providers.acompletion()` and `model_registry._http_get_json()`
+  stream responses in 64 KB chunks with a `Content-Length` pre-check and abort as soon as the
+  5 MB limit is exceeded, rejecting non-object JSON roots cleanly.
+- Custom endpoint credentials: expanded `_RESERVED_ENV_PREFIXES` (`DATABASE_`, `POSTGRES_`,
+  `HF_`, `STRIPE_`, `PYPI_`, `NPM_`, `DOCKER_`, `SLACK_`, etc.) and masked custom keys via
+  `extra_secrets` in `probe()` error messages.
+- Supply chain & release CI: constrained `requirements-release.in` against `requirements.txt`
+  so all three lockfiles align on `packaging==26.3`, and added `pip-audit` checks on all
+  three lockfiles in `.github/workflows/release.yml`.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added
