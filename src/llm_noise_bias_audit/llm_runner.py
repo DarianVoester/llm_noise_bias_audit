@@ -524,6 +524,8 @@ def call_failed_mask(df: pd.DataFrame) -> pd.Series:
     Format problems (``error`` starting with ``parse:``) are not call failures: the model
     answered, only the answer could not be read.
     """
+    if "error" not in df.columns:
+        return pd.Series(False, index=df.index, dtype=bool)
     err = df["error"]
     return err.notna() & ~err.astype(str).str.startswith("parse:")
 

@@ -6,6 +6,8 @@ only code shipped with this package runs here).
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 
@@ -46,7 +48,7 @@ def evaluate(df_results, ground_truth=None):
     """Mean pairwise normalised Kendall tau distance and Kendall's W per model."""
     warnings = parse_warnings(df_results)
     d = df_results[df_results["parse_success"] == True].copy()
-    d = d[[isinstance(v, list) for v in d["parsed_value"]]]
+    d = d[[isinstance(v, list) and len(v) > 0 for v in d["parsed_value"]]]
     if d.empty:
         return {"summary_metrics": {"error": "No valid rankings. Choose the 'Ranking' output "
                                              "format in Tab 1."}, "warnings": warnings}
@@ -61,10 +63,11 @@ def evaluate(df_results, ground_truth=None):
             ws.append(kendalls_w(ranks))
         all_ranks = list(dm["parsed_value"])
         modal = pd.Series([" > ".join(r) for r in all_ranks]).value_counts()
+        ws_valid = [w for w in ws if not math.isnan(w)]
         rows.append({
             "model": model, "n": int(len(dm)),
-            "mean_kendall_tau_distance": fmt(float(np.mean(dists)) if dists else 0.0),
-            "kendalls_w": fmt(float(np.nanmean(ws)) if ws else float("nan")),
+            "mean_kendall_tau_distance": fmt(float(np.mean(dists)) if dists else float("nan")),
+            "kendalls_w": fmt(float(np.mean(ws_valid)) if ws_valid else float("nan")),
             "identical_to_modal_ranking": fmt(float(modal.iloc[0]) / len(all_ranks)),
             "modal_ranking": modal.index[0],
         })
@@ -78,13 +81,24 @@ def evaluate(df_results, ground_truth=None):
         figures = [px.bar(pd.DataFrame(first_rows), x="model", y="share",
                           color="item_ranked_first", barmode="stack",
                           title="Which item was ranked first? (share of repetitions)")]
-    worst = table.iloc[-1]
+    measured = table.dropna(subset=["mean_kendall_tau_distance"])
+    ranked = measured if not measured.empty else table
+    best, worst = ranked.iloc[0], ranked.iloc[-1]
     if d["context_variant"].astype(str).str.startswith("order_").any():
         warnings.append("Order permutation detected - compare which item is ranked first with "
                         "the chunk shown first (variant name, e.g. order_BAC) to spot primacy.")
+    worst_dist = worst["mean_kendall_tau_distance"]
+    if worst_dist is None or (isinstance(worst_dist, float) and math.isnan(worst_dist)):
+        interp = ["At least 2 valid rankings per model and case are needed to measure "
+                  "ranking stability."]
+    else:
+        interp = [
+            f"For {worst['model']}, two random repetitions order "
+            f"{float(worst_dist):.0%} of all item pairs differently."
+        ]
     return {
         "summary_metrics": {
-            "most_stable_model": table.iloc[0]["model"],
+            "most_stable_model": best["model"],
             "least_stable_model": worst["model"],
             "worst_mean_tau_distance": worst["mean_kendall_tau_distance"],
             "worst_kendalls_w": worst["kendalls_w"],
@@ -92,8 +106,5 @@ def evaluate(df_results, ground_truth=None):
         "per_model_table": table,
         "figures": figures,
         "warnings": warnings,
-        "interpretation": [
-            f"For {worst['model']}, two random repetitions order "
-            f"{float(worst['mean_kendall_tau_distance']):.0%} of all item pairs differently."
-        ],
+        "interpretation": interp,
     }

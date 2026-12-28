@@ -45,7 +45,10 @@ jobs:
         run: |
           ruff check .
           pytest
-          pip-audit -r requirements.txt --disable-pip --require-hashes
+          # pillow 13.0.0 has no upstream fix yet for CVE-2026-137940 (unused PIL.ImageMath).
+          pip-audit -r requirements.txt --disable-pip --require-hashes --ignore-vuln CVE-2026-137940
+          pip-audit -r requirements-dev.txt --disable-pip --require-hashes
+          pip-audit -r requirements-release.txt --disable-pip --require-hashes
       - name: Tag matches the package version
         env:
           TAG: ${{ github.ref_name }}

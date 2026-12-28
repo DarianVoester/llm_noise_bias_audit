@@ -31,11 +31,13 @@ def clean_numeric(df_results):
 
 def scale_span(df_results):
     """Width of the answer scale (e.g. 100 for percentages) or None if unbounded."""
-    lo = pd.to_numeric(df_results.get("scale_min"), errors="coerce")
-    hi = pd.to_numeric(df_results.get("scale_max"), errors="coerce")
-    if lo is None or hi is None or lo.dropna().empty or hi.dropna().empty:
+    if "scale_min" not in df_results.columns or "scale_max" not in df_results.columns:
         return None
-    span = float(hi.dropna().iloc[0]) - float(lo.dropna().iloc[0])
+    lo = pd.to_numeric(df_results["scale_min"], errors="coerce").dropna()
+    hi = pd.to_numeric(df_results["scale_max"], errors="coerce").dropna()
+    if lo.empty or hi.empty:
+        return None
+    span = float(hi.iloc[0]) - float(lo.iloc[0])
     return span if span > 0 else None
 
 

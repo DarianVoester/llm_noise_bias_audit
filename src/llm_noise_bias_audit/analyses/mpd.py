@@ -6,6 +6,8 @@ only code shipped with this package runs here).
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 
@@ -73,16 +75,25 @@ def evaluate(df_results, ground_truth=None):
                           color="case_id" if d["case_id"].nunique() > 1 else None,
                           points="all", title="Answer distribution per model (each dot = one answer)",
                           labels={"x": "answer"})]
+    measured = table.dropna(subset=["rms_noise_sd"])
+    ranked = measured if not measured.empty else table
     summary = {
         "intra_model_mpd": fmt(intra_mpd),
         "inter_model_mpd": fmt(inter_mpd) if inter else "needs ≥ 2 models",
-        "most_stable_model": table.iloc[0]["model"],
-        "least_stable_model": table.iloc[-1]["model"],
+        "most_stable_model": ranked.iloc[0]["model"],
+        "least_stable_model": ranked.iloc[-1]["model"],
     }
     if span:
-        summary["worst_rms_noise_pct_of_scale"] = table["rms_noise_pct_of_scale"].max()
-    interp = [f"Two random answers of the same model differ on average by "
-              f"{fmt(intra_mpd, 2)} units (intra-model noise)."]
+        pct_vals = pd.to_numeric(table["rms_noise_pct_of_scale"], errors="coerce").dropna()
+        summary["worst_rms_noise_pct_of_scale"] = (
+            fmt(float(pct_vals.max()), 1) if not pct_vals.empty else None
+        )
+    if math.isnan(intra_mpd):
+        interp = ["At least 2 valid answers per model and case are needed to measure "
+                  "intra-model noise."]
+    else:
+        interp = [f"Two random answers of the same model differ on average by "
+                  f"{fmt(intra_mpd, 2)} units (intra-model noise)."]
     if inter:
         interp.append(f"The average answers of two different models differ by {fmt(inter_mpd, 2)} "
                       "units (inter-model disagreement).")

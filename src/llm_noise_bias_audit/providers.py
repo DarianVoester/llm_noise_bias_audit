@@ -258,14 +258,37 @@ def _retry_after(resp: httpx.Response) -> float | None:
         return None
 
 
-def _error_message(resp: httpx.Response) -> str:
+def _error_message(status_code: int, raw_body: bytes) -> str:
     try:
-        data = resp.json()
+        data = json.loads(raw_body)
         err = data.get("error", data)
         msg = err.get("message") if isinstance(err, dict) else str(err)
     except (ValueError, AttributeError):
-        msg = resp.text[:300]
-    return f"HTTP {resp.status_code}: {msg}"
+        msg = raw_body.decode("utf-8", errors="replace")[:300]
+    return f"HTTP {status_code}: {msg}"
+
+
+async def _read_bounded(resp: httpx.Response, limit: int) -> bytes:
+    """Read response bytes while streaming, aborting as soon as ``limit`` is exceeded."""
+    cl = resp.headers.get("content-length")
+    if cl is not None:
+        try:
+            if int(cl) > limit:
+                raise ProviderError(
+                    f"Response is larger than {limit // 1024**2} MB and was discarded.",
+                    resp.status_code,
+                )
+        except ValueError:
+            pass
+    chunks = bytearray()
+    async for chunk in resp.aiter_bytes(chunk_size=65536):
+        chunks.extend(chunk)
+        if len(chunks) > limit:
+            raise ProviderError(
+                f"Response is larger than {limit // 1024**2} MB and was discarded.",
+                resp.status_code,
+            )
+    return bytes(chunks)
 
 
 # --- Public API --------------------------------------------------------------
@@ -303,19 +326,27 @@ async def acompletion(
     local = is_private_host(urlparse(route.base_url).hostname or "")
     c = client or httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=10.0),
                                     follow_redirects=False, trust_env=not local)
+    status_code = 0
+    retry_after: float | None = None
+    raw_body = b""
     try:
         for _ in range(_MAX_ADAPTATIONS + 1):
             try:
-                resp = await c.post(url, headers=headers, content=json.dumps(body))
+                async with c.stream("POST", url, headers=headers,
+                                    content=json.dumps(body)) as resp:
+                    status_code = resp.status_code
+                    retry_after = _retry_after(resp)
+                    raw_body = await _read_bounded(resp, MAX_RESPONSE_BYTES)
             except httpx.TimeoutException as exc:
                 raise ProviderError(f"Timeout after {timeout:.0f} s calling {route.provider}",
                                     status_code=408) from exc
             except httpx.HTTPError as exc:
                 raise ProviderError(mask_secrets(f"Connection error ({route.provider}): {exc}",
                                                  secrets)) from exc
-            if resp.status_code not in _ADAPT_STATUS:
+            if status_code not in _ADAPT_STATUS:
                 break
-            keys = [k for k in _rejected_keys(_error_message(resp), body, route.protocol)
+            keys = [k for k in _rejected_keys(_error_message(status_code, raw_body), body,
+                                              route.protocol)
                     if k not in dropped]
             if not keys:
                 break
@@ -326,16 +357,15 @@ async def acompletion(
     finally:
         if owns:
             await c.aclose()
-    if resp.status_code >= 400:
-        raise ProviderError(mask_secrets(_error_message(resp), secrets), resp.status_code,
-                            _retry_after(resp))
-    if len(resp.content) > MAX_RESPONSE_BYTES:
-        raise ProviderError(f"Response is larger than {MAX_RESPONSE_BYTES // 1024**2} MB "
-                            "and was discarded.", resp.status_code)
+    if status_code >= 400:
+        raise ProviderError(mask_secrets(_error_message(status_code, raw_body), secrets),
+                            status_code, retry_after)
     try:
-        data = resp.json()
+        data = json.loads(raw_body)
     except ValueError as exc:
-        raise ProviderError("Provider returned invalid JSON.", resp.status_code) from exc
+        raise ProviderError("Provider returned invalid JSON.", status_code) from exc
+    if not isinstance(data, dict):
+        raise ProviderError("Provider returned unexpected JSON (expected an object).", status_code)
     parsed = _parse_anthropic(data) if route.protocol == "anthropic" else _parse_openai(data)
     parsed.sent_params = {k: v for k, v in body.items() if k not in ("messages", "system")}
     parsed.dropped_params = dropped

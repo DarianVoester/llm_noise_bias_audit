@@ -491,8 +491,11 @@ class AuditReport:
         lines.append(f"Answers: {len(self.results)} ({self.repetitions} per model and "
                      f"question), {self.parse_rate:.0%} in the requested format"
                      + (f", {failed} failed calls" if failed else ""))
-        cost = pd.to_numeric(self.results.get("cost_usd"), errors="coerce")
-        cost = float(cost.sum()) if cost is not None and cost.notna().any() else 0.0
+        if "cost_usd" in self.results.columns:
+            cost_s = pd.to_numeric(self.results["cost_usd"], errors="coerce")
+            cost = float(cost_s.sum()) if cost_s.notna().any() else 0.0
+        else:
+            cost = 0.0
         if cost > 0:
             lines.append(f"Cost: about ${cost:.4f}")
         question = PRESET_QUESTIONS.get(self.preset.id, self.preset.name)
@@ -562,7 +565,7 @@ class AuditReport:
         elif p.suffix.lower() == ".csv":
             p.write_bytes(to_csv_bytes(self.results))
         else:
-            raise ValueError("Use a file name ending in .html, .xlsx or .csv.")
+            raise AuditSetupError("Use a file name ending in .html, .xlsx or .csv.")
         return p
 
     def show_charts(self) -> None:
