@@ -42,7 +42,7 @@ Ollama takes `Q4_K_M` when the repository has it.
 
 ## 3. Model file (.gguf)
 
-Files up to 8 GB can be uploaded in the sub-tab **Model file (.gguf)**. For larger files,
+Files up to 200 MB can be uploaded in the sub-tab **Model file (.gguf)**. For larger files,
 and for anything you want to script, use the command line:
 
 ```bash
@@ -129,7 +129,8 @@ These are the intended rules (best effort, no guarantee, see [DISCLAIMER.md](../
 - `api_key_env` must name a variable that belongs to this server, for example
   `MY_SERVER_KEY`. The keys of other services (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
   `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, and variables starting with `GITHUB_`, `GH_`,
-  `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_` or `CODESPACE`) are not sent to custom endpoints.
+  `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_`, `CODESPACE`, `DATABASE_`, `POSTGRES_`, `HF_`,
+  `STRIPE_`, `PYPI_`, `NPM_`, `DOCKER_`, `SLACK_`, etc.) are not sent to custom endpoints.
 - A key is sent to a public host over `https://` only. Plain `http://` with a key works
   for local and private-network servers.
 - Redirects are not followed, and proxy settings of the environment (`HTTP_PROXY`, ...)

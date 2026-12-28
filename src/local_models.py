@@ -25,7 +25,12 @@ from src.config import (
     LocalModelInfo,
 )
 from src.model_spec import ModelSource, ModelSpec
-from src.security import check_endpoint_url, is_valid_model_name, is_valid_ollama_tag
+from src.security import (
+    check_endpoint_url,
+    is_valid_model_name,
+    is_valid_ollama_tag,
+    scrubbed_environ,
+)
 
 GGUF_MAGIC = b"GGUF"
 CHAT_TEMPLATES = ("auto", "chatml", "llama3", "gemma", "mistral")
@@ -213,11 +218,14 @@ def import_gguf(gguf_path: Path, name: str, template: str = "auto",
     if exe is None:
         raise OllamaError("The 'ollama' command is not installed. Run scripts/install_ollama.sh")
     modelfile = render_modelfile(gguf_path, template, adapter_path=adapter_path)
+    env = scrubbed_environ()
+    env.setdefault("OLLAMA_HOST", _base(None).split("://", 1)[-1])
     with tempfile.TemporaryDirectory(prefix="llmnoise-modelfile-") as tmp:
         mf_path = Path(tmp) / "Modelfile"
         mf_path.write_text(modelfile, encoding="utf-8")
         proc = subprocess.run([exe, "create", name.lower(), "-f", str(mf_path)],
-                              capture_output=True, text=True, timeout=timeout_s, check=False)
+                              capture_output=True, text=True, timeout=timeout_s, env=env,
+                              check=False)
     if proc.returncode != 0:
         raise OllamaError(f"ollama create failed: {(proc.stderr or proc.stdout)[-400:]}")
     return name.lower()

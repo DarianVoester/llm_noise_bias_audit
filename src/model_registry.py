@@ -30,8 +30,16 @@ from src.security import (
 )
 
 _ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]{0,63}$")
-# Variables that hold credentials for other services (GitHub, cloud accounts, Codespaces).
-_RESERVED_ENV_PREFIXES = ("GITHUB_", "GH_", "AWS_", "AZURE_", "GOOGLE_", "GCP_", "CODESPACE")
+# Variables that hold credentials for other services (GitHub, cloud accounts, databases,
+# package registries, Codespaces) and must never be sent to a custom model endpoint.
+_RESERVED_ENV_PREFIXES = (
+    "GITHUB_", "GH_", "AWS_", "AZURE_", "GOOGLE_", "GCP_", "CODESPACE",
+    "DATABASE_", "DB_", "POSTGRES_", "PG_", "PGPASSWORD", "MYSQL_", "REDIS_", "MONGO_",
+    "HF_", "HUGGING_FACE_", "HUGGINGFACE_", "STRIPE_", "PYPI_", "TWINE_", "NPM_",
+    "DOCKER_", "SLACK_", "SSH_", "KUBE", "CLOUDFLARE_", "DIGITALOCEAN_", "VERCEL_",
+    "NETLIFY_", "SENTRY_", "DATADOG_", "VAULT_", "OPENAI_", "ANTHROPIC_", "GEMINI_",
+    "OPENROUTER_",
+)
 
 
 class CustomModelSpec(BaseModel):
@@ -265,15 +273,30 @@ def custom_cloud_spec(route_id: str) -> ModelSpec:
                      supports_json_mode=provider in ("openai", "gemini"), max_concurrency=16)
 
 
+_MAX_MODELS_RESPONSE_BYTES = 5 * 1024 * 1024
+
+
 def _http_get_json(url: str, key: str | None) -> dict[str, Any]:
+    import json
+
     import httpx
 
     headers = {"Authorization": f"Bearer {key}"} if key and key != "not-needed" else {}
     # No redirects (the key would follow them) and no proxy for local servers.
-    r = httpx.get(url, headers=headers, timeout=10.0, follow_redirects=False,
-                  trust_env=not is_private_host(urlparse(url).hostname or ""))
-    r.raise_for_status()
-    return r.json()
+    with httpx.stream(
+        "GET", url, headers=headers, timeout=10.0, follow_redirects=False,
+        trust_env=not is_private_host(urlparse(url).hostname or ""),
+    ) as r:
+        r.raise_for_status()
+        chunks = bytearray()
+        for chunk in r.iter_bytes(chunk_size=65536):
+            chunks.extend(chunk)
+            if len(chunks) > _MAX_MODELS_RESPONSE_BYTES:
+                raise ValueError("GET /models response exceeded 5 MB limit.")
+    data = json.loads(chunks)
+    if not isinstance(data, dict):
+        raise ValueError("GET /models returned unexpected JSON (expected an object).")
+    return data
 
 
 
@@ -305,6 +328,7 @@ async def probe(spec: ModelSpec, completion_fn: Any = None, http_get: Any = None
     rep = CapabilityReport()
     key = _resolve_api_key(spec, {}) or (
         "not-needed" if spec.source == ModelSource.CUSTOM else None)
+    secrets = [key] if key and key != "not-needed" else None
     base_kwargs: dict[str, Any] = {"model": spec.model_route, "max_tokens": 16,
                                    "timeout": timeout_s, "num_retries": 0}
     if spec.api_base:
@@ -323,7 +347,8 @@ async def probe(spec: ModelSpec, completion_fn: Any = None, http_get: Any = None
                 rep.messages.append("Model name not found in /models. Available: "
                                     + ", ".join(rep.listed_models[:10]))
         except Exception as exc:
-            rep.messages.append(f"GET /models failed (optional): {mask_secrets(exc)[:150]}")
+            rep.messages.append(
+                f"GET /models failed (optional): {mask_secrets(exc, secrets)[:150]}")
 
     async def ask(**extra: Any) -> Any:
         return await fn(**{**base_kwargs, **extra})
@@ -335,7 +360,7 @@ async def probe(spec: ModelSpec, completion_fn: Any = None, http_get: Any = None
         rep.latency_s = round(time.perf_counter() - t0, 2)
         rep.reachable = rep.completion_ok = True
     except Exception as exc:
-        rep.messages.append(f"Basic completion failed: {mask_secrets(exc)[:300]}")
+        rep.messages.append(f"Basic completion failed: {mask_secrets(exc, secrets)[:300]}")
         return rep
 
     try:

@@ -208,7 +208,7 @@ def _has_answer_key(obj: Any) -> bool:
 
 def _to_float(value: Any) -> float | None:
     if isinstance(value, bool):
-        return 1.0 if value else 0.0
+        return None
     if isinstance(value, (int, float)):
         f = float(value)
         return f if math.isfinite(f) else None
@@ -245,11 +245,15 @@ def _to_bool(value: Any) -> float | None:
 def _match_option(value: Any, options: list[str]) -> str | None:
     if not isinstance(value, str):
         return None
-    v = value.strip().strip(".!\"'").lower()
+    exact = value.strip().lower()
     for o in options:
-        if o.lower() == v:
+        if o.strip().lower() == exact:
             return o
-    return None
+    cleaned = exact.strip(".!\"'")
+    if not cleaned:
+        return None
+    matches = [o for o in options if o.strip().lower().strip(".!\"'") == cleaned]
+    return matches[0] if len(matches) == 1 else None
 
 
 

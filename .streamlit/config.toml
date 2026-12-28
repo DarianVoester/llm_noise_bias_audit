@@ -88,7 +88,11 @@ gatherUsageStats = false
 [server]
 address = "127.0.0.1"
 enableXsrfProtection = true
+# Matches GGUF_UPLOAD_LIMIT_BYTES (200 MB); larger GGUFs use scripts/import_gguf.sh.
+maxUploadSize = 200
 enableCORS = true
 
 [client]
 showErrorDetails = "none"
+# Hide developer items such as "Deploy" (it would offer to publish the app); Settings stays.
+toolbarMode = "viewer"

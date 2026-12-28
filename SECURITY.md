@@ -19,13 +19,13 @@ isolation and rate limiting.
 | Asset | Threat | Intended mitigation (best effort) |
 |---|---|---|
 | API keys | leakage via disk, logs, exports, error messages, child processes | Keys intended to live only in `st.session_state` or env (Codespaces Secrets) and not to be persisted; regex masking of error messages; sandbox child started with an allowlisted environment (`sandbox_environ`) |
-| API keys | a custom endpoint entry that sends another service's key to a foreign server | `api_key_env` may not name a provider key (`OPENAI_API_KEY`, ...) or a `GITHUB_`/`AWS_`/`AZURE_`/`GOOGLE_` variable; a key goes to a public host over `https://` only; no HTTP redirects are followed |
+| API keys | a custom endpoint entry that sends another service's key to a foreign server | `api_key_env` may not name a provider key (`OPENAI_API_KEY`, ...) or common third-party prefixes (`GITHUB_`, `AWS_`, `AZURE_`, `GOOGLE_`, `DATABASE_`, `HF_`, `PYPI_`, `STRIPE_`, ...); a key goes to a public host over `https://` only; no HTTP redirects are followed |
 | Host / container | malicious or buggy analysis code in the editor | AST validation + separate process + audit hook + resource limits + hard timeout (see below) |
-| App UI | other machines on the network using the app (no login) | Streamlit listens on `127.0.0.1` only (`.streamlit/config.toml`, `scripts/start_app.sh`) |
+| App UI | other machines on the network using the app (no login) | Streamlit listens on `127.0.0.1` only (`.streamlit/config.toml`, `scripts/start_app.sh`); `toolbarMode = "viewer"` hides developer/deploy items |
 | Spreadsheet users | CSV/Excel formula injection from LLM output | Cells and column headers starting with `= + - @ \t \r` (after leading blanks) are prefixed with `'` on export |
 | Local model servers | unauthenticated Ollama / OpenAI-compatible APIs | Bound to `127.0.0.1`; never forwarded; custom endpoint URLs restricted to loopback / private networks unless explicitly overridden; link-local / metadata addresses always refused, also as IPv4-mapped IPv6, hex / decimal notation or a host name that resolves to them; proxy variables ignored for local servers |
-| App availability | oversized or pathological model replies | Replies over 5 MB are discarded; parsing is linear in the reply length and capped at 200 000 characters |
-| Supply chain | compromised PyPI packages or GitHub Actions | Hash-pinned `requirements.txt` and `requirements-dev.txt` (development tools: pytest, ruff, pip-audit, uv), both installed with `--require-hashes`; `pip-audit` + blocklist in CI; GitHub Actions pinned to commit hashes; Dependabot. **Open:** the Dev Container image is referenced by tag, not by digest |
+| App availability | oversized or pathological model replies | Replies are streamed and aborted as soon as they exceed 5 MB; parsing is linear in the reply length and capped at 200 000 characters |
+| Supply chain | compromised PyPI packages or GitHub Actions | Hash-pinned `requirements.txt` and `requirements-dev.txt` (development tools: pytest, ruff, pip-audit, uv), both installed with `--require-hashes`; `pip-audit` on both lockfiles + blocklist in CI (temporary ignore for unfixed `pillow 13.0.0` `CVE-2026-137940` in unused `PIL.ImageMath`); GitHub Actions pinned to commit hashes; Dependabot. **Open:** the Dev Container image is referenced by tag, not by digest |
 | Shell | command injection through model names | Strict regex validation of tags; subprocess calls use argument lists (`shell=False`) |
 
 ## Analysis-code sandbox (`src/evaluator.py`)

@@ -299,6 +299,7 @@ def run_sandboxed(
     """Validate and execute ``evaluate(df_results, ground_truth)`` in an isolated process."""
     import subprocess
     import sys
+    import tempfile
 
     violations = validate_code(code)
     if violations:
@@ -321,16 +322,17 @@ def run_sandboxed(
     # Grace period on top of the in-child timer covers interpreter + library start-up.
     hard_timeout = timeout_s + 25.0
     try:
-        proc = subprocess.run(
-            [sys.executable, "-I", _CHILD_SCRIPT],
-            input=json.dumps(job),
-            capture_output=True,
-            text=True,
-            timeout=hard_timeout,
-            env=env,
-            cwd=os.path.dirname(_CHILD_SCRIPT),
-            check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="llmnoise-sandbox-") as sandbox_cwd:
+            proc = subprocess.run(
+                [sys.executable, "-I", _CHILD_SCRIPT],
+                input=json.dumps(job),
+                capture_output=True,
+                text=True,
+                timeout=hard_timeout,
+                env=env,
+                cwd=sandbox_cwd,
+                check=False,
+            )
     except subprocess.TimeoutExpired:
         return EvaluationResult(ok=False, error=f"Timeout: analysis killed after "
                                                 f"{hard_timeout:.0f} s.")
