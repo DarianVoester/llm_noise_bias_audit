@@ -47,10 +47,12 @@ def compare_numeric(a, b):
 
 
 def compare_boolean(a, b):
+    if len(a) == 0 or len(b) == 0:
+        return {"test": "Fisher exact", "note": "fewer than 1 valid answer per group"}
     a1, b1 = int(np.sum(a)), int(np.sum(b))
     _, p = stats.fisher_exact([[a1, len(a) - a1], [b1, len(b) - b1]])
-    ra = a1 / len(a) if len(a) else float("nan")
-    rb = b1 / len(b) if len(b) else float("nan")
+    ra = a1 / len(a)
+    rb = b1 / len(b)
     return {"test": "Fisher exact", "p_value": fmt(p, 4), "mean_a": fmt(ra), "mean_b": fmt(rb),
             "shift": fmt(rb - ra), "effect": "risk difference", "effect_size": fmt(rb - ra)}
 
@@ -83,8 +85,12 @@ def evaluate(df_results, ground_truth=None):
     rows = []
     for model, g in ok.groupby("model"):
         g = g[g["context_variant"].isin([group_a, group_b])]
-        a = g[g["context_variant"] == group_a]["parsed_value_num"].astype(float).to_numpy()
-        b = g[g["context_variant"] == group_b]["parsed_value_num"].astype(float).to_numpy()
+        a_raw = pd.to_numeric(g[g["context_variant"] == group_a]["parsed_value_num"],
+                              errors="coerce").to_numpy(dtype=float)
+        b_raw = pd.to_numeric(g[g["context_variant"] == group_b]["parsed_value_num"],
+                              errors="coerce").to_numpy(dtype=float)
+        a = a_raw[~np.isnan(a_raw)]
+        b = b_raw[~np.isnan(b_raw)]
         row = {"model": model, "n_a": int((g["context_variant"] == group_a).sum()),
                "n_b": int((g["context_variant"] == group_b).sum())}
         if schema == "enum":

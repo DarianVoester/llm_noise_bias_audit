@@ -392,9 +392,10 @@ in `run_config.json` so every audit documents which capabilities were actually p
   warning that prompts will leave the machine. Link-local / metadata addresses are always
   refused: as literal, as IPv4-mapped IPv6, in hex / decimal / short notation, and as a
   host name that resolves to one (checked at configuration time, cached for 60 s).
-- `api_key_env` may not name a provider key (`PROVIDER_KEY_ENV`) or a variable starting
-  with `GITHUB_`, `GH_`, `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_`, `CODESPACE`. With a key, a
-  public endpoint must use `https://`.
+- `api_key_env` may not name a provider key (`PROVIDER_KEY_ENV`) or a reserved prefix for
+  other services (`GITHUB_`, `GH_`, `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_`, `CODESPACE`,
+  `DATABASE_`, `POSTGRES_`, `HF_`, `STRIPE_`, `PYPI_`, `NPM_`, `DOCKER_`, `SLACK_`, etc.).
+  With a key, a public endpoint must use `https://`.
 - Model names / tags validated by regex; subprocess calls use argument lists only
   (`shell=False`), never string interpolation.
 - Imported weights and their licenses are the user's responsibility; README says so.

@@ -97,9 +97,10 @@ def report_body(report: AuditReport, charts: bool = True) -> str:
     meta.append(("Answers", f"{len(r.results)} ({r.repetitions} per model and question), "
                  f"{r.parse_rate:.0%} in the requested format"
                  + (f", {failed} failed calls" if failed else "")))
-    cost = pd.to_numeric(r.results.get("cost_usd"), errors="coerce")
-    if cost is not None and cost.notna().any() and float(cost.sum()) > 0:
-        meta.append(("Cost", f"about ${float(cost.sum()):.4f}"))
+    if "cost_usd" in r.results.columns:
+        cost = pd.to_numeric(r.results["cost_usd"], errors="coerce")
+        if cost.notna().any() and float(cost.sum()) > 0:
+            meta.append(("Cost", f"about ${float(cost.sum()):.4f}"))
     meta.append(("Analysis", PRESET_QUESTIONS.get(r.preset.id, r.preset.name)))
     parts.append('<dl class="meta">' + "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>"
                                                for k, v in meta) + "</dl>")

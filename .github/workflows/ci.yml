@@ -40,5 +40,8 @@ jobs:
         run: pytest
       - name: Audit dependencies
         run: |
-          pip-audit -r requirements.txt --disable-pip --require-hashes
+          # pillow 13.0.0 is currently latest with no fix for CVE-2026-137940 (PIL.ImageMath
+          # INT32_MIN / -1 on crafted mode-I TIFFs; this project never processes images or
+          # calls ImageMath). Remove --ignore-vuln once a fixed pillow release exists.
+          pip-audit -r requirements.txt --disable-pip --require-hashes --ignore-vuln CVE-2026-137940
           pip-audit -r requirements-dev.txt --disable-pip --require-hashes

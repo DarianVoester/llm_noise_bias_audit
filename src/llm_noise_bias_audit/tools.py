@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import getpass
 import json
+import math
 import os
 import zipfile
 from dataclasses import dataclass, field
@@ -32,6 +33,7 @@ from llm_noise_bias_audit.quick import (
     AuditSetupError,
     _default_analysis,
     _did_you_mean,
+    _number,
     _resolve_models,
     resolve_analysis,
 )
@@ -169,10 +171,14 @@ def _read_results(path: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
         config: dict[str, Any] = {}
         if "run_config" in sheets:
             for row in sheets["run_config"].itertuples(index=False):
-                try:
-                    config[str(row[0])] = json.loads(row[1])
-                except (TypeError, ValueError):
-                    config[str(row[0])] = row[1]
+                val = row[1]
+                if val is None or (isinstance(val, float) and math.isnan(val)):
+                    config[str(row[0])] = None
+                else:
+                    try:
+                        config[str(row[0])] = json.loads(val)
+                    except (TypeError, ValueError):
+                        config[str(row[0])] = val
     elif path.suffix.lower() == ".csv":
         df = pd.read_csv(path, encoding="utf-8-sig")
         config = {}
@@ -203,29 +209,45 @@ def load_report(path: str | Path, analysis: str | None = None,
                               f"columns: {', '.join(sorted(missing))}).")
     if df.empty:
         raise AuditSetupError(f"{p.name} contains no answers.")
+    if "case_id" not in df.columns:
+        df = df.copy()
+        df["case_id"] = "case_1"
 
     schema_cfg = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else None
     if schema_cfg:
         schema = SchemaConfig.model_validate(schema_cfg)
     else:
-        kind = str(df["schema_type"].dropna().iloc[0]) if "schema_type" in df.columns \
-            else SchemaType.FLOAT.value
-        schema = SchemaConfig.model_construct(type=SchemaType(kind), options=[],
+        schema_col = df["schema_type"].dropna() if "schema_type" in df.columns \
+            else pd.Series(dtype=object)
+        kind = str(schema_col.iloc[0]) if not schema_col.empty else SchemaType.FLOAT.value
+        try:
+            schema_type = SchemaType(kind)
+        except ValueError:
+            raise AuditSetupError(
+                f"{p.name} has an unknown schema_type {kind!r}."
+            ) from None
+        schema = SchemaConfig.model_construct(type=schema_type, options=[],
                                               likert_min=1, likert_max=5)
     var_cfg = cfg.get("variation")
     variation = VariationConfig.model_validate(var_cfg) if isinstance(var_cfg, dict) \
         else VariationConfig.model_construct(mode=_mode_from_variants(df))
-    models = [ModelSpec.model_validate(m) for m in cfg.get("models", [])
+    raw_models = cfg.get("models") if isinstance(cfg.get("models"), list) else []
+    models = [ModelSpec.model_validate(m) for m in raw_models
               if isinstance(m, dict)] or \
         [_spec_from_name(str(m)) for m in df["model"].dropna().unique()]
-    questions = [str(c.get("prompt", "")) for c in cfg.get("cases", []) if isinstance(c, dict)]
+    raw_cases = cfg.get("cases") if isinstance(cfg.get("cases"), list) else []
+    questions = [str(c.get("prompt", "")) for c in raw_cases if isinstance(c, dict)]
     if not questions and "case_id" in df.columns:
         questions = [str(c) for c in df["case_id"].dropna().unique()]
-    truth = truth if truth is not None else cfg.get("ground_truth")
+    if truth is not None:
+        truth = _number(truth, "truth")
+    else:
+        cfg_truth = cfg.get("ground_truth")
+        truth = None if cfg_truth in (None, "") else _number(cfg_truth, "truth")
     has_truth = truth is not None or ("ground_truth" in df.columns and
                                       pd.to_numeric(df["ground_truth"], errors="coerce")
                                       .notna().any())
-    n_cases = int(df["case_id"].nunique()) if "case_id" in df.columns else 1
+    n_cases = int(df["case_id"].nunique())
     chosen = analysis or cfg.get("analysis") or _default_analysis(
         schema.type, variation.mode, n_cases, has_truth, len(models))
     preset = resolve_analysis(str(chosen))
