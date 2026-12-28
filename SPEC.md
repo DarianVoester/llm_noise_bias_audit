@@ -361,8 +361,9 @@ in `run_config.json` so every audit documents which capabilities were actually p
 
 - `scripts/import_gguf.sh path/to/model.gguf my-name [--template chatml|llama3|...]`
   generates a Modelfile from `models/modelfiles/` templates and runs `ollama create`.
-- UI upload: configurable size limit (default 8 GB), streamed to a temp dir **outside**
-  the repo, extension + GGUF magic bytes checked, temp file deleted after import.
+- UI upload: configurable size limit (default 200 MB, matching Streamlit's `maxUploadSize`),
+  streamed to a temp dir **outside** the repo, extension + GGUF magic bytes checked, temp
+  file deleted after import. Larger GGUFs use `scripts/import_gguf.sh`.
 - Optional LoRA adapter support via the `ADAPTER` line in the Modelfile template.
 - Warning in UI/docs: wrong chat templates are the #1 cause of garbage output, the
   wizard lets users pick a template and runs the probe afterwards.
@@ -385,9 +386,10 @@ in `run_config.json` so every audit documents which capabilities were actually p
   warning that prompts will leave the machine. Link-local / metadata addresses are always
   refused: as literal, as IPv4-mapped IPv6, in hex / decimal / short notation, and as a
   host name that resolves to one (checked at configuration time, cached for 60 s).
-- `api_key_env` may not name a provider key (`PROVIDER_KEY_ENV`) or a variable starting
-  with `GITHUB_`, `GH_`, `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_`, `CODESPACE`. With a key, a
-  public endpoint must use `https://`.
+- `api_key_env` may not name a provider key (`PROVIDER_KEY_ENV`) or a reserved prefix for
+  other services (`GITHUB_`, `GH_`, `AWS_`, `AZURE_`, `GOOGLE_`, `GCP_`, `CODESPACE`,
+  `DATABASE_`, `POSTGRES_`, `HF_`, `STRIPE_`, `PYPI_`, `NPM_`, `DOCKER_`, `SLACK_`, etc.).
+  With a key, a public endpoint must use `https://`.
 - Model names / tags validated by regex; subprocess calls use argument lists only
   (`shell=False`), never string interpolation.
 - Imported weights and their licenses are the user's responsibility; README says so.

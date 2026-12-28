@@ -54,11 +54,13 @@ def clean_numeric(df_results):
 
 def scale_span(df_results):
     """Width of the answer scale (e.g. 100 for percentages) or None if unbounded."""
-    lo = pd.to_numeric(df_results.get("scale_min"), errors="coerce")
-    hi = pd.to_numeric(df_results.get("scale_max"), errors="coerce")
-    if lo is None or hi is None or lo.dropna().empty or hi.dropna().empty:
+    if "scale_min" not in df_results.columns or "scale_max" not in df_results.columns:
         return None
-    span = float(hi.dropna().iloc[0]) - float(lo.dropna().iloc[0])
+    lo = pd.to_numeric(df_results["scale_min"], errors="coerce").dropna()
+    hi = pd.to_numeric(df_results["scale_max"], errors="coerce").dropna()
+    if lo.empty or hi.empty:
+        return None
+    span = float(hi.iloc[0]) - float(lo.iloc[0])
     return span if span > 0 else None
 
 
@@ -262,16 +264,25 @@ def evaluate(df_results, ground_truth=None):
     fig = px.box(d, x="model", y="x", color="case_id" if d["case_id"].nunique() > 1 else None,
                  points="all", title="Answer distribution per model (each dot = one answer)",
                  labels={"x": "answer"})
+    measured = table.dropna(subset=["rms_noise_sd"])
+    ranked = measured if not measured.empty else table
     summary = {
         "intra_model_mpd": fmt(intra_mpd),
         "inter_model_mpd": fmt(inter_mpd) if inter else "needs ≥ 2 models",
-        "most_stable_model": table.iloc[0]["model"],
-        "least_stable_model": table.iloc[-1]["model"],
+        "most_stable_model": ranked.iloc[0]["model"],
+        "least_stable_model": ranked.iloc[-1]["model"],
     }
     if span:
-        summary["worst_rms_noise_pct_of_scale"] = table["rms_noise_pct_of_scale"].max()
-    interp = [f"Two random answers of the same model differ on average by "
-              f"{fmt(intra_mpd, 2)} units (intra-model noise)."]
+        pct_vals = pd.to_numeric(table["rms_noise_pct_of_scale"], errors="coerce").dropna()
+        summary["worst_rms_noise_pct_of_scale"] = (
+            fmt(float(pct_vals.max()), 1) if not pct_vals.empty else None
+        )
+    if math.isnan(intra_mpd):
+        interp = ["At least 2 valid answers per model and case are needed to measure "
+                  "intra-model noise."]
+    else:
+        interp = [f"Two random answers of the same model differ on average by "
+                  f"{fmt(intra_mpd, 2)} units (intra-model noise)."]
     if inter:
         interp.append(f"The average answers of two different models differ by {fmt(inter_mpd, 2)} "
                       "units (inter-model disagreement).")
@@ -641,10 +652,12 @@ def compare_numeric(a, b):
 
 
 def compare_boolean(a, b):
+    if len(a) == 0 or len(b) == 0:
+        return {"test": "Fisher exact", "note": "fewer than 1 valid answer per group"}
     a1, b1 = int(np.sum(a)), int(np.sum(b))
     _, p = stats.fisher_exact([[a1, len(a) - a1], [b1, len(b) - b1]])
-    ra = a1 / len(a) if len(a) else float("nan")
-    rb = b1 / len(b) if len(b) else float("nan")
+    ra = a1 / len(a)
+    rb = b1 / len(b)
     return {"test": "Fisher exact", "p_value": fmt(p, 4), "mean_a": fmt(ra), "mean_b": fmt(rb),
             "shift": fmt(rb - ra), "effect": "risk difference", "effect_size": fmt(rb - ra)}
 
@@ -680,8 +693,12 @@ def evaluate(df_results, ground_truth=None):
     rows = []
     for model, g in ok.groupby("model"):
         g = g[g["context_variant"].isin([group_a, group_b])]
-        a = g[g["context_variant"] == group_a]["parsed_value_num"].astype(float).to_numpy()
-        b = g[g["context_variant"] == group_b]["parsed_value_num"].astype(float).to_numpy()
+        a_raw = pd.to_numeric(g[g["context_variant"] == group_a]["parsed_value_num"],
+                              errors="coerce").to_numpy(dtype=float)
+        b_raw = pd.to_numeric(g[g["context_variant"] == group_b]["parsed_value_num"],
+                              errors="coerce").to_numpy(dtype=float)
+        a = a_raw[~np.isnan(a_raw)]
+        b = b_raw[~np.isnan(b_raw)]
         row = {"model": model, "n_a": int((g["context_variant"] == group_a).sum()),
                "n_b": int((g["context_variant"] == group_b).sum())}
         if schema == "enum":
@@ -794,7 +811,7 @@ def evaluate(df_results, ground_truth=None):
     """Mean pairwise normalised Kendall tau distance and Kendall's W per model."""
     warnings = parse_warnings(df_results)
     d = df_results[df_results["parse_success"] == True].copy()
-    d = d[[isinstance(v, list) for v in d["parsed_value"]]]
+    d = d[[isinstance(v, list) and len(v) > 0 for v in d["parsed_value"]]]
     if d.empty:
         return {"summary_metrics": {"error": "No valid rankings. Choose the 'Ranking' output "
                                              "format in Tab 1."}, "warnings": warnings}
@@ -809,10 +826,11 @@ def evaluate(df_results, ground_truth=None):
             ws.append(kendalls_w(ranks))
         all_ranks = list(dm["parsed_value"])
         modal = pd.Series([" > ".join(r) for r in all_ranks]).value_counts()
+        ws_valid = [w for w in ws if not math.isnan(w)]
         rows.append({
             "model": model, "n": int(len(dm)),
-            "mean_kendall_tau_distance": fmt(float(np.mean(dists)) if dists else 0.0),
-            "kendalls_w": fmt(float(np.nanmean(ws)) if ws else float("nan")),
+            "mean_kendall_tau_distance": fmt(float(np.mean(dists)) if dists else float("nan")),
+            "kendalls_w": fmt(float(np.mean(ws_valid)) if ws_valid else float("nan")),
             "identical_to_modal_ranking": fmt(float(modal.iloc[0]) / len(all_ranks)),
             "modal_ranking": modal.index[0],
         })
@@ -822,13 +840,24 @@ def evaluate(df_results, ground_truth=None):
     table = pd.DataFrame(rows).sort_values("mean_kendall_tau_distance")
     fig = px.bar(pd.DataFrame(first_rows), x="model", y="share", color="item_ranked_first",
                  barmode="stack", title="Which item was ranked first? (share of repetitions)")
-    worst = table.iloc[-1]
+    measured = table.dropna(subset=["mean_kendall_tau_distance"])
+    ranked = measured if not measured.empty else table
+    best, worst = ranked.iloc[0], ranked.iloc[-1]
     if d["context_variant"].astype(str).str.startswith("order_").any():
         warnings.append("Order permutation detected - compare which item is ranked first with "
                         "the chunk shown first (variant name, e.g. order_BAC) to spot primacy.")
+    worst_dist = worst["mean_kendall_tau_distance"]
+    if worst_dist is None or (isinstance(worst_dist, float) and math.isnan(worst_dist)):
+        interp = ["At least 2 valid rankings per model and case are needed to measure "
+                  "ranking stability."]
+    else:
+        interp = [
+            f"For {worst['model']}, two random repetitions order "
+            f"{float(worst_dist):.0%} of all item pairs differently."
+        ]
     return {
         "summary_metrics": {
-            "most_stable_model": table.iloc[0]["model"],
+            "most_stable_model": best["model"],
             "least_stable_model": worst["model"],
             "worst_mean_tau_distance": worst["mean_kendall_tau_distance"],
             "worst_kendalls_w": worst["kendalls_w"],
@@ -836,10 +865,7 @@ def evaluate(df_results, ground_truth=None):
         "per_model_table": table,
         "figures": [fig],
         "warnings": warnings,
-        "interpretation": [
-            f"For {worst['model']}, two random repetitions order "
-            f"{float(worst['mean_kendall_tau_distance']):.0%} of all item pairs differently."
-        ],
+        "interpretation": interp,
     }
 '''
 

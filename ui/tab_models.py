@@ -140,7 +140,7 @@ def _byom_pull_path(kind: str) -> None:
 
 
 def _byom_gguf() -> None:
-    st.caption(f"Upload a .gguf file (max {GGUF_UPLOAD_LIMIT_BYTES / 1024**3:.0f} GB) or, for "
+    st.caption(f"Upload a .gguf file (max {GGUF_UPLOAD_LIMIT_BYTES // 1024**2} MB) or, for "
                "big files, use: `bash scripts/import_gguf.sh path/to/model.gguf my-model`")
     up = st.file_uploader("Model file (.gguf)", type=["gguf"], key="byom_gguf_file")
     name = st.text_input("Name for the model", placeholder="my-finetune", key="byom_gguf_name")
